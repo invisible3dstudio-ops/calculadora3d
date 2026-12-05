@@ -1,0 +1,18 @@
+rules_version = '2';
+// Solo pueden leer y escribir los correos de Google que pongas en la lista.
+// Para añadir un trabajador: escribe su correo entre comillas, separado por comas, y pulsa «Publicar».
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esDelEquipo() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'correo-del-taller@gmail.com',
+          'trabajador1@gmail.com'
+        ];
+    }
+    match /{document=**} {
+      allow read, write: if esDelEquipo();
+    }
+  }
+}

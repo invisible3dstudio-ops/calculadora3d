@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cotizador 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for the shop counter: quick, exact, calm
+   IDEA a printer's control panel: the order is a stack of build plates, the price a machine readout
+   PICTURE the live total drawn large on a dark readout with a stacked cost bar
+   COLOUR aluminium ground, black ink, orange nozzle accent
+   TYPE Geist 600 + Geist
+   LAYOUT laptop: plates left, sticky readout right; phone: plates then readout, slim total bar fixed at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#131416);--pan:light-dark(#ffffff,#1c1e21);--ink:light-dark(#121315,#eceef1);--mute:light-dark(#585d65,#9ca2ab);--line:light-dark(#d3d6db,#2f3237);--fld:light-dark(#f5f6f7,#25282c);--acc:#ff4f00;--acct:light-dark(#c03a00,#ff7a3d);--good:light-dark(#157a36,#52c776);--bad:light-dark(#c42525,#ff6b6b);--ro:#111214;--roi:#f2f3f5;--rom:#9aa0a9}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:8px max(3vw,16px);background:#111214;color:#f1f2f4;position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;letter-spacing:-.01em;margin:0}
+.brand svg{flex:none}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{background:none;border:0;color:#b8bcc3;font-size:15px;padding:10px 14px;border-radius:8px;cursor:pointer;min-height:44px}
+.tab:hover{color:#fff}
+.tab[aria-selected=true]{background:#26292d;color:#fff;box-shadow:inset 0 -2px 0 var(--acc)}
+.chip{margin-left:auto;font-size:13px;color:#b8bcc3;display:flex;align-items:center;gap:6px}
+.chip i{width:8px;height:8px;border-radius:50%;background:#8a8f98;display:inline-block}
+.chip.on i{background:#52c776}
+.view{padding:20px max(3vw,16px) 48px;max-width:1440px;margin:0 auto}
+.view[hidden]{display:none}
+.panel{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{font-size:18px;margin:0 0 12px;font-weight:600;letter-spacing:-.01em}
+.qgrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.qmain{display:grid;gap:16px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 12px}
+.fld{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+.fld.wide{grid-column:1/-1}
+.fld>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input,select,textarea{background:var(--fld);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;min-height:42px;width:100%;color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+input[type=color]{padding:3px;width:48px;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,.drop:focus-within{outline:2px solid var(--acc);outline-offset:1px}
+.iu{display:flex;align-items:center;gap:6px}
+.iu em{font-style:normal;color:var(--mute);white-space:nowrap;font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:500;font-size:15px;white-space:nowrap}
+.btn:hover{opacity:.88}
+.btn.acc{background:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.link{background:none;border:0;color:var(--mute);cursor:pointer;padding:8px;min-height:40px;font-size:14px;border-radius:6px}
+.link:hover{color:var(--ink);background:var(--fld)}
+.link.del:hover{color:var(--bad)}
+.drop{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 16px;border:2px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:12px;padding:18px 20px;background:color-mix(in srgb,var(--acc) 5%,var(--pan));cursor:pointer}
+.drop.over{background:color-mix(in srgb,var(--acc) 14%,var(--pan))}
+.drop b{font-size:17px;font-weight:600}
+.drop small{color:var(--mute);font-size:14px;display:block}
+.drop .dstat{grid-column:1/-1;font-size:14px;color:var(--acct)}
+.drop .dstat:empty{display:none}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:color-mix(in srgb,var(--acc) 10%,var(--pan));border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));border-radius:10px;padding:10px 14px;font-size:14px}
+.banner[hidden]{display:none}
+.plate{background:var(--pan);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ph{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;background:color-mix(in srgb,var(--ink) 4%,var(--pan));border-bottom:1px solid var(--line)}
+.pthumb{width:64px;height:64px;border-radius:8px;background:var(--fld);object-fit:contain;display:grid;place-items:center;color:var(--mute);font-size:12px;font-weight:600}
+.pt{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.pt .pname{width:auto;flex:1 1 160px;max-width:340px}
+.pname{font-weight:600;font-size:17px;border-color:transparent;background:transparent;padding:4px 8px;min-height:36px}
+.pname:hover,.pname:focus{border-color:var(--line);background:var(--fld)}
+.pmeta{font-size:14px;color:var(--mute);padding:0 8px}
+.pmeta b{color:var(--ink);font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;margin-left:8px;vertical-align:1px;white-space:nowrap}
+.tag.ok{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.tag.est{background:var(--fld);color:var(--mute)}
+.popts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.popts .fld{width:150px}
+.pc{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;border-bottom:1px solid var(--line);align-items:center}
+.pc:last-child{border-bottom:0}
+.th{width:56px;height:56px;border-radius:8px;background:var(--fld);object-fit:contain}
+.pcname{font-weight:500;border-color:transparent;background:transparent;padding:2px 6px;min-height:34px}
+.pcname:hover,.pcname:focus{border-color:var(--line);background:var(--fld)}
+.dims{font-size:13px;color:var(--mute);padding:0 6px}
+.pcout{text-align:right;font-size:14px;color:var(--mute);white-space:nowrap}
+.pcout b{display:block;color:var(--ink);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.pcf{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;padding-top:6px}
+.pcf .fld{width:132px}
+.pcf .fld.mat{width:150px}
+.pcf .fld.post{width:190px}
+.pcf .fld.col{width:auto}
+.pcf .fld.chk{width:auto;align-items:center}
+.pcf .acts{margin-left:auto;display:flex;gap:2px}
+.more{display:none}
+.calib{grid-column:1/-1;width:100%;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--acc) 6%,var(--fld))}
+.pc.open .calib.more{display:flex;flex-wrap:wrap;align-items:end}
+.calib>span{flex:1 1 100%;font-size:14px;color:var(--mute)}
+.calib .fld{width:150px}
+.calib .iu input{width:72px}
+.calib .btn{width:auto}
+.logrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:-6px}
+.logrow[hidden]{display:none}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:14px;color:var(--mute)}
+.bulk[hidden]{display:none}
+.bulk input{width:80px}
+.pc.open .more{display:grid}
+.empty{padding:22px;text-align:center;color:var(--mute);font-size:15px}
+.addrow{display:flex;gap:10px;flex-wrap:wrap}
+#laser:empty{display:none}
+.lsec .ph{grid-template-columns:64px minmax(0,1fr) auto}
+.lsec .pthumb{background:color-mix(in srgb,#4f9dff 14%,var(--fld))}
+.lt{font-size:17px;font-weight:600;padding:0 6px}
+.pcf .fld.lmode{width:170px}
+.pcf .fld.lmat{width:220px}
+.lsize{font-size:12px;color:var(--acct);font-weight:600;padding:0 6px}
+.setgroup{grid-column:1/-1;margin:10px 0 -4px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.readout{position:sticky;top:76px;background:var(--ro);color:var(--roi);border-radius:14px;padding:20px;display:grid;gap:14px;max-height:calc(100vh - 92px);overflow:auto}
+.readout .lbl{font-size:14px;color:var(--rom)}
+.total{font-size:clamp(40px,5vw,56px);font-weight:600;line-height:1.05;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{font-size:14px;color:var(--rom)}
+.profit{font-size:15px}
+.profit b{color:#52c776}
+.profit.neg b{color:#ff6b6b}
+.bar{display:flex;height:16px;border-radius:4px;overflow:hidden;background:#2a2c30}
+.bar span{display:block;height:100%}
+.legend{display:grid;gap:2px;font-size:14px}
+.legend div{display:grid;grid-template-columns:12px minmax(0,1fr) auto 44px;gap:8px;align-items:center;padding:2px 0}
+.legend i{width:10px;height:10px;border-radius:2px}
+.legend em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend small{text-align:right;color:var(--rom);font-size:13px;font-variant-numeric:tabular-nums}
+.stats{font-size:14px;color:var(--rom);border-top:1px solid #2a2c30;padding-top:12px;display:grid;gap:2px}
+.stats b{color:var(--roi);font-weight:500}
+.warn{display:grid;gap:6px;font-size:13px}
+.warn div{background:#2a1d14;color:#ffb48a;border-radius:8px;padding:8px 10px}
+.warn div.info{background:#16241b;color:#9fe0b3}
+.ractions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ractions .btn{width:100%}
+.ractions .full{grid-column:1/-1}
+.readout .btn.ghost{color:var(--roi);border-color:#3a3d42}
+.rmsg{font-size:14px;color:#9fe0b3;min-height:1.4em}
+.rmsg.err{color:#ffb48a}
+.mbar{display:none}
+.thb{position:relative;padding:0;border:0;background:none;cursor:zoom-in;border-radius:8px;display:block}
+.thb i{position:absolute;right:3px;bottom:3px;font-style:normal;font-size:11px;font-weight:600;background:rgba(17,18,20,.8);color:#fff;border-radius:4px;padding:0 4px;line-height:16px}
+.thb:hover .th{outline:2px solid var(--acc)}
+span.th{display:block}
+.login{position:fixed;inset:0;z-index:80;background:var(--bg,#eceef1);display:grid;place-items:center;padding:20px}
+.login[hidden]{display:none}
+.login .lbox{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:28px;max-width:420px;width:100%;display:grid;gap:14px;text-align:center}
+.login h2{margin:0;font-size:24px}.login p{margin:0;color:var(--mute)}
+.login .lerr{color:var(--acct);font-weight:500}
+.bkrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,11,12,.6);display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.mbox{background:var(--pan);border-radius:14px;width:min(960px,100%);height:min(720px,100%);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;border:1px solid var(--line)}
+.mh,.mf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}
+.mh{justify-content:space-between;border-bottom:1px solid var(--line)}
+.mh b{font-size:17px}
+.mf{border-top:1px solid var(--line)}
+.vhint{margin-left:auto}
+.vcan{position:relative;background:#1b1d20;touch-action:none;cursor:grab;min-height:240px}
+.vcan canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.vmsg{position:absolute;inset:0;display:grid;place-items:center;color:#c9ccd1;margin:0;padding:20px;text-align:center}
+.dhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.dhead h2{font-size:clamp(24px,3vw,34px);margin:0;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+.dnav{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+.dnav span{min-width:9em;text-align:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi small{display:block;font-size:13px;color:var(--mute)}
+.kpi b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}
+.kpi em{font-style:normal;font-size:13px;color:var(--mute)}
+.kpi em.up{color:var(--good)}
+.kpi em.dn{color:var(--bad)}
+.dgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:220px;padding-top:22px}
+.mcol{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative;cursor:pointer;border-radius:4px}
+.mcol .bv{background:color-mix(in srgb,var(--ink) 18%,transparent);border-radius:3px 3px 0 0;position:relative}
+.mcol .bp{position:absolute;left:0;right:0;bottom:0;background:var(--acc);border-radius:3px 3px 0 0}
+.mcol.sel .bv{outline:2px solid var(--ink);outline-offset:2px}
+.mcol small{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:12px;color:var(--mute)}
+.mcol span.tv{position:absolute;left:-10px;right:-10px;text-align:center;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mleg{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:30px;flex-wrap:wrap}
+.mleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(6em,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.row .tr{height:12px;background:var(--fld);border-radius:3px;overflow:hidden}
+.row .tr span{display:block;height:100%;background:var(--acc)}
+.row em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.occ{height:14px;background:var(--fld);border-radius:4px;overflow:hidden;margin:8px 0}
+.occ span{display:block;height:100%;background:var(--good)}
+.occ span.hi{background:var(--acc)}
+.dsec{display:grid;gap:16px;align-content:start}
+@media(max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.months{gap:3px}.mcol small{font-size:11px}.mcol span.tv{display:none}}
+.badge{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--acc);color:#fff;font-size:12px;font-weight:600;margin-left:6px;padding:0 5px;vertical-align:1px}
+.badge[hidden]{display:none}
+.hmsg{font-size:14px;color:var(--acct);font-weight:500}
+.spools{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:16px}
+.spool{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.spool.low{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.sp1{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
+.reel{width:44px;height:44px;border-radius:50%;border:8px solid;box-shadow:inset 0 0 0 6px var(--pan),0 0 0 1px var(--line)}
+.sp1 b{font-size:clamp(22px,2.4vw,28px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}
+.sp1 .sname{border-color:transparent;background:transparent;padding:2px 6px;min-height:34px;font-weight:500}
+.sp1 .sname:hover,.sp1 .sname:focus{border-color:var(--line);background:var(--fld)}
+.lvl{height:10px;background:var(--fld);border-radius:5px;overflow:hidden;position:relative}
+.lvl span{display:block;height:100%;background:var(--good);border-radius:5px}
+.spool.low .lvl span{background:var(--acc)}
+.lvl i{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.5}
+.spf{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:end}
+.spf .fld{width:118px}
+.spf .fld.mat{width:120px}
+.spf .fld.col{width:auto}
+.spnote{font-size:13px;color:var(--mute)}
+.spnote b{color:var(--acct);font-weight:600}
+.hbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.hbar .fld{width:260px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hist td select{min-height:36px;padding:4px 8px;width:auto}
+.st-acc{color:var(--good)}
+.st-rej{color:var(--bad)}
+.ed td{padding:4px}
+.ed input,.ed select{min-height:38px;padding:6px 8px}
+.ed input[type=number]{width:92px}
+.ed input[type=text]{min-width:150px}
+.ed .c{text-align:center}
+.setgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.setgrid .wide{grid-column:1/-1}
+.savebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.savebar .st{font-size:14px;color:var(--mute);margin-right:auto}
+.savebar .st.dirty{color:var(--acct);font-weight:500}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0;max-width:70ch}
+.logo{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.logo img{max-height:56px;max-width:180px;background:#fff;border-radius:6px;padding:4px;border:1px solid var(--line)}
+.nologo{font-size:14px;color:var(--mute)}
+.sample{font-size:13px;color:var(--mute)}
+@media(max-width:1100px){
+.qgrid{grid-template-columns:minmax(0,1fr)}
+.readout{position:static;max-height:none}
+.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--ro);color:#fff;align-items:center;justify-content:space-between;gap:12px;padding:10px max(3vw,16px) calc(10px + env(safe-area-inset-bottom,0px))}
+.mbar b{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.mbar small{color:var(--rom);font-size:13px;display:block}
+body{padding-bottom:76px}
+}
+@media(max-width:760px){.setgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+.ph{grid-template-columns:48px minmax(0,1fr)}
+.ph .pthumb{width:48px;height:48px}
+.ph>.link{grid-column:2;justify-self:start}
+.pc{grid-template-columns:48px minmax(0,1fr)}
+.th{width:48px;height:48px}
+.pcout{grid-column:1/-1;text-align:left;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.pcout b{display:inline}
+.pcf .fld,.pcf .fld.mat,.pcf .fld.post,.popts .fld,.pcf .fld.lmode{width:calc(50% - 6px)}
+.pcf .fld.lmat{width:100%}
+.drop{grid-template-columns:minmax(0,1fr)}
+.drop svg{display:none}
+.chip{margin-left:0}
+table{font-size:13px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
+.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}
+}
+@media(prefers-reduced-motion:no-preference){.total{transition:color .3s}.total.flash{color:var(--acc)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <p class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="2" width="20" height="9" rx="2" fill="#3a3d42"/><path d="M9 11h8l-2.5 6h-3z" fill="#c9ccd1"/><path d="M12 17h2l-1 3z" fill="#ff4f00"/><rect x="2" y="21" width="22" height="3" rx="1.5" fill="#ff4f00"/></svg><span id="coName">Cotizador 3D</span></p>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="cotizar" aria-selected="true">Cotizar</button>
+    <button class="tab" role="tab" data-tab="historial" aria-selected="false">Historial</button>
+    <button class="tab" role="tab" data-tab="resumen" aria-selected="false">Resumen</button>
+    <button class="tab" role="tab" data-tab="stock" aria-selected="false">Stock<span class="badge" id="stBadge" hidden></span></button>
+    <button class="tab" role="tab" data-tab="ajustes" aria-selected="false">Ajustes</button>
+  </nav>
+  <span class="chip" id="chip"><i></i><span>Conectando…</span></span>
+</header>
+
+<main class="view" id="v-cotizar">
+  <div class="qgrid">
+    <div class="qmain">
+      <div class="banner" id="exBanner" hidden><span>Esto es un <b>pedido de ejemplo</b> para que veas cómo funciona. Al subir tu primer archivo se sustituye.</span><button class="btn sm ghost" id="exClear">Empezar vacío</button></div>
+      <section class="panel">
+        <h2 id="qTitle">Nuevo presupuesto</h2>
+        <div class="fgrid">
+          <label class="fld"><span>Cliente</span><input id="o-client" data-o="client" autocomplete="off"></label>
+          <label class="fld"><span>Tipo de cliente (perfil de precio)</span><select id="o-profId" data-o="profId"></select></label>
+          <label class="fld"><span>Teléfono o email</span><input id="o-contact" data-o="contact" autocomplete="off"></label>
+          <label class="fld"><span>Impresora</span><select id="o-printerId" data-o="printerId"></select></label>
+          <label class="fld"><span>Envío</span><select id="o-shipId" data-o="shipId"></select></label>
+          <label class="fld"><span>Calidad de impresión</span><select id="o-qualityId" data-o="qualityId"></select></label>
+          <label class="fld"><span>Plazo de entrega</span><select id="o-urgId" data-o="urgId"></select></label>
+          <label class="fld"><span>Diseño o modelado (Tripo, escalado)</span><div class="iu"><input id="o-designMin" data-o="designMin" type="number" min="0" step="5"><em>min</em></div></label>
+          <label class="fld"><span>Descuento</span><div class="iu"><input id="o-discount" data-o="discount" type="number" min="0" max="100" step="1"><em>%</em></div></label>
+          <label class="fld"><span>Atendido por</span><input id="o-by" data-o="by" autocomplete="off"></label>
+          <label class="fld wide"><span>Notas para el cliente (salen en el PDF)</span><textarea id="o-notes" data-o="notes" rows="2"></textarea></label>
+        </div>
+      </section>
+      <label class="drop" id="drop">
+        <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4 38 13v18L22 40 6 31V13z" fill="none" stroke="#ff4f00" stroke-width="2.5" stroke-linejoin="round"/><path d="M6 13l16 9 16-9M22 22v18" fill="none" stroke="#ff4f00" stroke-width="2.5" stroke-linejoin="round"/></svg>
+        <span><b>Suelta aquí los archivos, o pulsa para elegir</b><small><b style="font-size:inherit">Impresión 3D:</b> STL, 3MF u OBJ. Los 3MF de Bambu Studio traen sus placas y filamentos, y si están laminados se usan el tiempo y los gramos exactos.<br><b style="font-size:inherit">Láser:</b> SVG, PNG o JPG con el diseño a grabar o cortar.</small></span>
+        <input type="file" id="fileIn" accept=".stl,.3mf,.obj,.svg,.png,.jpg,.jpeg,.webp" multiple hidden>
+        <span class="dstat" id="dstat"></span>
+      </label>
+      <div class="logrow" id="logRow" hidden><button class="btn ghost sm" id="bLog">Copiar informe de lectura (para Claude)</button><span id="logMsg">Si algo no se ha leído bien, copia el informe y pásaselo a Claude.</span></div>
+      <div class="bulk" id="bulk" hidden><span>Relleno de todas las piezas estimadas</span><div class="iu"><input type="number" id="bulkInf" min="0" max="100" step="1" aria-label="Relleno para todas"><em>%</em></div><button class="btn ghost sm" id="bulkGo">Aplicar a todas</button></div>
+      <div id="plates"></div>
+      <div id="laser"></div>
+      <div class="addrow"><button class="btn ghost sm" id="addPlate">+ Añadir placa vacía</button><button class="btn ghost sm" id="addLaser">+ Trabajo láser sin archivo</button></div>
+    </div>
+
+    <aside class="readout" id="readout" aria-live="polite">
+      <div>
+        <div class="lbl">Precio para el cliente, IVA incluido</div>
+        <div class="total" id="rTotal">0,00 €</div>
+        <div class="sub" id="rSub"></div>
+      </div>
+      <div class="profit" id="rProfit"></div>
+      <div class="bar" id="rBar"></div>
+      <div class="legend" id="rLegend"></div>
+      <div class="stats" id="rStats"></div>
+      <div class="warn" id="rWarn"></div>
+      <div class="ractions">
+        <button class="btn acc full" id="bSave">Guardar en el historial</button>
+        <button class="btn ghost" id="bPdf">Descargar PDF</button>
+        <button class="btn ghost" id="bCopy">Copiar mensaje</button>
+        <button class="btn ghost full" id="bNew">Nuevo presupuesto</button>
+      </div>
+      <div class="rmsg" id="rMsg"></div>
+    </aside>
+  </div>
+</main>
+
+<main class="view" id="v-historial" hidden>
+  <div class="hbar">
+    <label class="fld"><span>Buscar cliente o número</span><input id="hq" type="search" autocomplete="off"></label>
+    <label class="fld" style="width:180px"><span>Estado</span><select id="hs"><option value="">Todos</option><option>Pendiente</option><option>Aceptado</option><option>Rechazado</option></select></label>
+    <span class="sample" id="hcount"></span><span class="hmsg" id="hmsg"></span>
+  </div>
+  <div class="panel scroll" id="hlist"></div>
+</main>
+
+<main class="view" id="v-resumen" hidden>
+  <div class="dhead"><h2 id="dTitle">Resumen</h2><div class="dnav"><button class="btn ghost sm" id="dPrev" aria-label="Mes anterior">‹</button><span id="dMonth"></span><button class="btn ghost sm" id="dNext" aria-label="Mes siguiente">›</button></div></div>
+  <div id="dBody"></div>
+</main>
+
+<main class="view" id="v-stock" hidden>
+  <div class="dhead"><h2 id="sTitle">Stock de filamento</h2><button class="btn acc" id="sAdd">+ Añadir filamento</button></div>
+  <div id="sBody"></div>
+</main>
+
+<main class="view" id="v-ajustes" hidden>
+  <div class="savebar"><span class="st" id="setState">Los cambios se guardan solos</span><button class="btn ghost" id="resetSet">Valores por defecto</button><button class="btn ghost" id="saveSet">Guardar ahora</button></div>
+  <div id="setBody"></div>
+</main>
+
+<div class="login" id="login" hidden><div class="lbox"><h2 id="lgT">Cotizador 3D</h2><p id="lgP">Entra con la cuenta de Google del taller para ver y guardar los presupuestos.</p><button class="btn acc full" id="lgGo">Entrar con Google</button><p class="lerr" id="lgE"></p><button class="link" id="lgOut" hidden>Usar otra cuenta</button></div></div>
+<div class="modal" id="vw" hidden role="dialog" aria-modal="true" aria-labelledby="vwT"><div class="mbox">
+  <header class="mh"><div><b id="vwT"></b><div class="sample" id="vwD"></div></div><button class="btn ghost sm" id="vwX">Cerrar</button></header>
+  <div class="vcan" id="vcan"><p class="vmsg" id="vwM">Cargando visor 3D…</p></div>
+  <footer class="mf"><span class="sample">Girar 90° para apoyarla de otra forma:</span><button class="btn ghost sm" data-rot="x">Eje X</button><button class="btn ghost sm" data-rot="y">Eje Y</button><button class="btn ghost sm" data-rot="z">Eje Z</button><button class="btn ghost sm" id="vwR">Vista inicial</button><span class="sample vhint">Arrastra para girar la vista · rueda o pellizco para acercar</span></footer>
+</div></div>
+<div class="mbar" id="mbar"><div><small>Total con IVA</small><b id="mTotal">0,00 €</b></div><button class="btn acc sm" id="mGo">Ver desglose</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="config.js" onerror="void 0"></script>
+<script>
+{
+/* ---------- utilidades ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const r2=x=>Math.round((x+Number.EPSILON)*100)/100;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const eurF=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'});
+const E=x=>eurF.format(x||0);
+const n1=new Intl.NumberFormat('es-ES',{maximumFractionDigits:1});
+const n0=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0});
+const fh=h=>{const m=Math.round((h||0)*60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+const byId=(a,id)=>a.find(x=>x.id===id);
+const fdate=ms=>new Date(ms).toLocaleDateString('es-ES');
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
+const setP=(o,p,v)=>{const k=p.split('.');const l=k.pop();k.reduce((a,x)=>a[x],o)[l]=v};
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+
+/* ---------- ajustes por defecto ---------- */
+const DEF={
+ co:{name:'Mi taller 3D',nif:'',addr:'',phone:'',email:'',web:'',prefix:'P',valid:15,terms:'Presupuesto válido durante el plazo indicado. El plazo de entrega cuenta desde la aceptación del presupuesto. Los colores pueden variar ligeramente según el lote de filamento.'},
+ sv:0,price:{margin:100,min:2.48,iva:21,round:'0.5',qtyOn:true,minUnit:0.8,minHour:1.5},
+ urgency:[{id:'n',name:'Normal',pct:0,days:'',d:0},{id:'u',name:'Urgente 48 h',pct:25,days:'48 horas',d:2},{id:'e',name:'Exprés 24 h',pct:50,days:'24 horas',d:1}],
+ prod:{hoursDay:16,buffer:1},
+ qtyDisc:[{id:'q1',min:10,pct:5},{id:'q2',min:25,pct:8},{id:'q3',min:50,pct:10},{id:'q4',min:100,pct:12}],
+ cost:{kwh:0.18,fail:10,monthH:150},
+ labor:{rate:20,designRate:20,prepMin:5,plateMin:5,pieceMin:0.25},
+ slice:{infill:15,shell:0.9,support:20,gFactor:1,gap:4,edge:5},
+ calib:[],
+ profiles:[
+  {id:'pa',name:'Particular',margin:'',min:'',minUnit:'',minHour:'',rate:'',designRate:'',qtyOn:''},
+  {id:'em',name:'Empresa / tienda',margin:70,min:20,minUnit:0.5,minHour:'',rate:'',designRate:'',qtyOn:'1'},
+  {id:'am',name:'Amigos y familia',margin:30,min:5,minUnit:0.3,minHour:0.5,rate:'',designRate:15,qtyOn:''},
+  {id:'te',name:'Pieza técnica / a medida',margin:120,min:'',minUnit:'',minHour:'',rate:'',designRate:30,qtyOn:''}],
+ laser:{setupMin:5,pieceMin:0.5,fail:5,minHour:30},
+ lasers:[{id:'l1',name:'LaserPecker LP5',price:1500,life:6000,watts:80,maint:0.15,ax:120,ay:160}],
+ lmats:[
+  {id:'lm1',name:'Madera / contrachapado 3 mm',src:'d',eng:12,cut:4,passes:2,price:10,unit:0,color:'#c8a165'},
+  {id:'lm2',name:'DM / MDF 3 mm',src:'d',eng:12,cut:3,passes:2,price:6,unit:0,color:'#a57c52'},
+  {id:'lm3',name:'Cuero',src:'d',eng:15,cut:6,passes:1,price:40,unit:0,color:'#8b5a2b'},
+  {id:'lm4',name:'Cartón / papel',src:'d',eng:25,cut:15,passes:1,price:3,unit:0,color:'#d9c7a3'},
+  {id:'lm5',name:'Acrílico negro 3 mm',src:'d',eng:10,cut:2,passes:3,price:30,unit:0,color:'#2a2a2a'},
+  {id:'lm6',name:'Pizarra (posavasos)',src:'d',eng:8,cut:0,passes:1,price:0,unit:1.2,color:'#3b3f45'},
+  {id:'lm7',name:'Acero inoxidable / metal',src:'f',eng:6,cut:0,passes:1,price:0,unit:0,color:'#b8bcc2'},
+  {id:'lm8',name:'Aluminio anodizado',src:'f',eng:10,cut:0,passes:1,price:0,unit:0,color:'#6f8fb3'}],
+ qualities:[{id:'r',name:'Rápida',layer:0.28,speed:1.4,sur:0},{id:'n',name:'Normal',layer:0.2,speed:1,sur:0},{id:'f',name:'Fina',layer:0.12,speed:0.6,sur:10},{id:'x',name:'Extra fina',layer:0.08,speed:0.42,sur:20}],
+ printers:[{id:'p1',name:'Bambu A2L + AMS Lite',price:500,life:5000,watts:180,maint:0.10,flow:18,layer:0.2,layerSec:2.5,warm:7,changeSec:45,purgeG:0.5,bx:330,by:320,bz:325}],
+ materials:[
+  {id:'pla',name:'PLA',type:'PLA',price:10,density:1.24,color:'#f2f2f2',fail:0},
+  {id:'petg',name:'PETG',type:'PETG',price:10,density:1.27,color:'#1d1d1f',fail:0},
+  {id:'tpu',name:'TPU',type:'TPU',price:20,density:1.21,color:'#3d7bd9',fail:5},
+  {id:'abs',name:'ABS',type:'ABS',price:15,density:1.04,color:'#d9d9d9',fail:5}],
+ post:[{id:'n',name:'Sin postprocesado',min:0,eur:0},{id:'s',name:'Quitar soportes',min:5,eur:0},{id:'l',name:'Lijado',min:20,eur:0.3},{id:'p',name:'Imprimación y pintura',min:45,eur:1.5}],
+ ship:[{id:'r',name:'Recogida en el taller',price:0,cost:0},{id:'e',name:'Envío estándar',price:5.9,cost:4.5},{id:'u',name:'Envío urgente 24 h',price:9.9,cost:7.9}],
+ extras:[
+  {id:'x1',on:true,name:'Embalaje',type:'pedido',val:0.6},
+  {id:'x2',on:true,name:'Consumibles (boquillas, laca, cama)',type:'hora',val:0.05},
+  {id:'x3',on:false,name:'Suscripción a Tripo',type:'mes',val:20},
+  {id:'x4',on:false,name:'Alquiler de estudio o local',type:'mes',val:0},
+  {id:'x5',on:false,name:'Cuota de autónomo',type:'mes',val:80},
+  {id:'x6',on:false,name:'Seguro de responsabilidad civil',type:'mes',val:15},
+  {id:'x7',on:false,name:'Publicidad',type:'mes',val:0},
+  {id:'x8',on:false,name:'Comisión de cobro (tarjeta, TPV)',type:'pct',val:1.5}]
+};
+const XT={pedido:'€ por pedido',hora:'€ por hora de impresión',mes:'€ al mes',pct:'% sobre el coste'};
+function merge(d,s){if(Array.isArray(d))return Array.isArray(s)?s:d;if(d&&typeof d==='object'){const o={};for(const k in d)o[k]=merge(d[k],s?.[k]);return o}return s===undefined||s===null?d:s}
+
+const migrate=x=>{if(!(+x.sv>=2)){if(+x.price.margin===60)x.price.margin=100;if(+x.price.min===6)x.price.min=10;if(+x.labor.rate===15)x.labor.rate=20;const qd=x.qtyDisc||[];if(qd.map(t=>+t.min+':'+(+t.pct)).join()==='10:5,25:10,50:15,100:20')[5,8,10,12].forEach((v,i)=>qd[i].pct=v);x.sv=2}if(!(+x.sv>=3)){if(+x.labor.designRate===30)x.labor.designRate=20;x.sv=3}if(!(+x.sv>=4)){if(+x.price.min===10)x.price.min=2.48;if(+x.labor.prepMin===10)x.labor.prepMin=5;x.sv=4}if(x.labor&&+x.labor.pieceMin===1)x.labor.pieceMin=0.25;(x.urgency||[]).forEach(u=>{if(u.days==='3 a 5 días laborables'){u.days='';u.d=0}if(u.d==null)u.d=u.id==='u'?2:u.id==='e'?1:0});(x.printers||[]).forEach(p=>{if(p.id==='p1'&&/A2L/i.test(p.name)&&+p.bx===256&&+p.by===256){p.bx=330;p.by=320;p.bz=325;if(+p.watts===120)p.watts=180;if(+p.warm===6)p.warm=7}});return x};
+let S=migrate(merge(DEF,LS.get('c3d.settings')));
+let LOGO=LS.get('c3d.logo')||'';
+let H=LS.get('c3d.quotes')||[];
+let dirty=false, DB=null, DL=null, R=null, FBU=null;
+const openSet=new Set();
+
+/* ---------- geometría ---------- */
+function stats(t){let v=0,a=0;const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+ for(let i=0;i<t.length;i+=9){const ax=t[i],ay=t[i+1],az=t[i+2],bx=t[i+3],by=t[i+4],bz=t[i+5],cx=t[i+6],cy=t[i+7],cz=t[i+8];
+  v+=ax*(by*cz-bz*cy)-ay*(bx*cz-bz*cx)+az*(bx*cy-by*cx);
+  const ux=bx-ax,uy=by-ay,uz=bz-az,wx=cx-ax,wy=cy-ay,wz=cz-az;
+  a+=Math.hypot(uy*wz-uz*wy,uz*wx-ux*wz,ux*wy-uy*wx);
+  for(let k=0;k<9;k++){const c=k%3,x=t[i+k];if(x<mn[c])mn[c]=x;if(x>mx[c])mx[c]=x}}
+ const dims=t.length?mx.map((x,i)=>Math.max(0,x-mn[i])):[0,0,0];
+ return {vol:Math.abs(v)/6/1000,area:a/2/100,dims};}
+
+function hexRGB(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');const n=m?parseInt(m[1],16):0xff8844;return [n>>16&255,n>>8&255,n&255]}
+function thumb(t,color,size=200){
+ const n=t.length/9|0;if(!n)return '';
+ const step=Math.max(1,Math.ceil(n/60000)),cnt=Math.ceil(n/step);
+ const a=Math.PI/6,ca=Math.cos(a),sa=Math.sin(a),r=Math.SQRT1_2;
+ const X=new Float32Array(cnt*3),Y=new Float32Array(cnt*3),D=new Float32Array(cnt),L=new Float32Array(cnt);
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const l=[-.35,.55,.76];
+ for(let i=0,j=0;i<n;i+=step,j++){let d=0;
+  for(let k=0;k<3;k++){const o=i*9+k*3,x=t[o],y=t[o+1],z=t[o+2],u=(x-y)*r,w=(x+y)*r,px=u,py=w*sa-z*ca;
+   X[j*3+k]=px;Y[j*3+k]=py;d+=w*ca+z*sa;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}
+  const o=i*9,ux=t[o+3]-t[o],uy=t[o+4]-t[o+1],uz=t[o+5]-t[o+2],vx=t[o+6]-t[o],vy=t[o+7]-t[o+1],vz=t[o+8]-t[o+2];
+  let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
+  const nu=(nx-ny)*r,nw=(nx+ny)*r;D[j]=d;L[j]=.3+.7*Math.abs(nu*l[0]+nw*l[1]+nz*l[2])}
+ const idx=Array.from({length:cnt},(_,i)=>i).sort((p,q)=>D[p]-D[q]);
+ const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');
+ const sc=(size*.86)/Math.max(x1-x0,y1-y0,1e-6),ox=(size-(x1-x0)*sc)/2,oy=(size-(y1-y0)*sc)/2;
+ const [cr,cg,cb]=hexRGB(color);g.lineWidth=.6;g.lineJoin='round';
+ for(const j of idx){const s=L[j],col=`rgb(${cr*s|0},${cg*s|0},${cb*s|0})`;g.fillStyle=g.strokeStyle=col;g.beginPath();
+  for(let k=0;k<3;k++){const px=ox+(X[j*3+k]-x0)*sc,py=oy+(Y[j*3+k]-y0)*sc;k?g.lineTo(px,py):g.moveTo(px,py)}
+  g.closePath();g.fill();g.stroke()}
+ return c.toDataURL('image/png');}
+
+/* ---------- lectores de archivos ---------- */
+function parseSTL(buf){const u=new Uint8Array(buf),dv=new DataView(buf);
+ const head=new TextDecoder().decode(u.subarray(0,Math.min(1024,u.length)));
+ const ascii=/^\s*solid/.test(head)&&/facet/.test(head);
+ if(!ascii&&buf.byteLength>=84){const n=dv.getUint32(80,true);if(84+n*50<=buf.byteLength){const t=new Float32Array(n*9);
+  for(let i=0;i<n;i++){const o=84+i*50+12;for(let k=0;k<9;k++)t[i*9+k]=dv.getFloat32(o+k*4,true)}return t}}
+ const s=new TextDecoder().decode(u),re=/vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g,a=[];let m;
+ while((m=re.exec(s)))a.push(+m[1],+m[2],+m[3]);
+ if(a.length<9)throw new Error('El STL no contiene triángulos');return new Float32Array(a.slice(0,a.length-a.length%9));}
+
+function parseOBJ(buf){const s=new TextDecoder().decode(buf),v=[],t=[];
+ for(const line of s.split(/\r?\n/)){if(line.startsWith('v ')){const p=line.trim().split(/\s+/);v.push([+p[1],+p[2],+p[3]])}
+  else if(line.startsWith('f ')){const id=line.trim().split(/\s+/).slice(1).map(x=>{const i=parseInt(x);return i<0?v.length+i:i-1});
+   for(let k=1;k<id.length-1;k++)for(const q of [id[0],id[k],id[k+1]]){const p=v[q]||[0,0,0];t.push(p[0],p[1],p[2])}}}
+ if(t.length<9)throw new Error('El OBJ no contiene caras');
+ return new Float32Array(t);}
+
+async function unzip(buf){const dv=new DataView(buf),u8=new Uint8Array(buf),td=new TextDecoder();let e=-1;
+ for(let i=u8.length-22;i>=Math.max(0,u8.length-65558);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('El 3MF está dañado o no es un 3MF');
+ let n=dv.getUint16(e+10,true),off=dv.getUint32(e+16,true);
+ if((off===0xFFFFFFFF||n===0xFFFF)&&e>=20&&dv.getUint32(e-20,true)===0x07064b50){const z=Number(dv.getBigUint64(e-12,true));n=Number(dv.getBigUint64(z+32,true));off=Number(dv.getBigUint64(z+48,true))}
+ const F={};
+ for(let i=0;i<n;i++){if(dv.getUint32(off,true)!==0x02014b50)break;
+  const method=dv.getUint16(off+10,true);let cs=dv.getUint32(off+20,true),us=dv.getUint32(off+24,true);
+  const nl=dv.getUint16(off+28,true),xl=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true);let lo=dv.getUint32(off+42,true);
+  const name=td.decode(u8.subarray(off+46,off+46+nl));
+  if(cs===0xFFFFFFFF||us===0xFFFFFFFF||lo===0xFFFFFFFF){let p=off+46+nl;const end=p+xl;
+   while(p+4<=end){const id=dv.getUint16(p,true),sz=dv.getUint16(p+2,true);if(id===1){let q=p+4;if(us===0xFFFFFFFF){us=Number(dv.getBigUint64(q,true));q+=8}if(cs===0xFFFFFFFF){cs=Number(dv.getBigUint64(q,true));q+=8}if(lo===0xFFFFFFFF)lo=Number(dv.getBigUint64(q,true))}p+=4+sz}}
+  F[name.replace(/^\//,'').toLowerCase()]={method,cs,lo};off+=46+nl+xl+cl}
+ const read=async name=>{const f=F[name.replace(/^\//,'').toLowerCase()];if(!f)return null;
+  const st=f.lo+30+dv.getUint16(f.lo+26,true)+dv.getUint16(f.lo+28,true),data=u8.subarray(st,st+f.cs);
+  if(f.method===0)return data;if(f.method!==8)throw new Error('Compresión del 3MF no soportada');
+  return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())};
+ return {names:Object.keys(F),read,text:async n=>{const b=await read(n);return b?td.decode(b):null}};}
+
+const attr=(s,k)=>{const m=new RegExp('(?:^|\\s)(?:\\w+:)?'+k+'="([^"]*)"').exec(s);return m?m[1]:null};
+const MAT=s=>{const a=(s||'').trim().split(/\s+/).map(Number);return a.length===12&&a.every(isFinite)?a:[1,0,0,0,1,0,0,0,1,0,0,0]};
+function mul(a,b){const r=new Array(12);for(let i=0;i<3;i++)for(let j=0;j<3;j++)r[i*3+j]=a[i*3]*b[j]+a[i*3+1]*b[3+j]+a[i*3+2]*b[6+j];
+ for(let j=0;j<3;j++)r[9+j]=a[9]*b[j]+a[10]*b[3+j]+a[11]*b[6+j]+b[9+j];return r}
+const UNITS={micron:.001,millimeter:1,centimeter:10,inch:25.4,foot:304.8,meter:1000};
+function parseModel(x){const unit=UNITS[attr((/<(?:\w+:)?model\b([^>]*)>/.exec(x)||[])[1]||'','unit')]||1,objects={},build=[];
+ const ro=/<(?:\w+:)?object\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?object>/g;let m;
+ while((m=ro.exec(x))){const id=attr(m[1],'id'),body=m[2],o={name:attr(m[1],'name')||'',comps:[],mesh:null,paint:false};
+  const mi=body.indexOf('<mesh')>=0?body.indexOf('<mesh'):body.search(/<\w+:mesh\b/);
+  if(mi>=0){const v=[],t=[];let q;
+   const fv=/<(?:\w+:)?vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/g,gv=/<(?:\w+:)?vertex\b([^>]*)>/g;
+   fv.lastIndex=mi;let fast=0;while((q=fv.exec(body))){v.push(+q[1],+q[2],+q[3]);fast++}
+   if(!fast){gv.lastIndex=mi;while((q=gv.exec(body)))v.push(+attr(q[1],'x'),+attr(q[1],'y'),+attr(q[1],'z'))}
+   const ft=/<(?:\w+:)?triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"/g,gt=/<(?:\w+:)?triangle\b([^>]*)>/g;
+   ft.lastIndex=mi;fast=0;while((q=ft.exec(body))){t.push(+q[1],+q[2],+q[3]);fast++}
+   if(!fast){gt.lastIndex=mi;while((q=gt.exec(body)))t.push(+attr(q[1],'v1'),+attr(q[1],'v2'),+attr(q[1],'v3'))}
+   o.mesh={v,t};o.paint=/paint_color|mmu_segmentation|slic3rpe:mmu/.test(body)}
+  const rc=/<(?:\w+:)?component\b([^>]*?)\/?>/g;while((q=rc.exec(body)))o.comps.push({oid:attr(q[1],'objectid'),path:attr(q[1],'path'),m:MAT(attr(q[1],'transform'))});
+  objects[id]=o}
+ const b=/<(?:\w+:)?build\b[^>]*>([\s\S]*?)<\/(?:\w+:)?build>/.exec(x);
+ if(b){const ri=/<(?:\w+:)?item\b([^>]*?)\/?>/g;while((m=ri.exec(b[1])))if(attr(m[1],'printable')!=='0')build.push({oid:attr(m[1],'objectid'),m:MAT(attr(m[1],'transform'))})}
+ return {unit,objects,build}}
+
+async function imgToThumb(bytes,size=220){try{const bmp=await createImageBitmap(new Blob([bytes]));const sc=Math.min(1,size/Math.max(bmp.width,bmp.height));
+ const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/png')}catch{return ''}}
+
+function matFor(type){const t=(type||'').toUpperCase();return (S.materials.find(m=>(m.type||m.name).toUpperCase()===t)||S.materials.find(m=>t&&t.startsWith((m.type||m.name).toUpperCase()))||S.materials[0]).id}
+
+async function parse3MF(buf,fname){
+ const z=await unzip(buf),models={};
+ for(const k of z.names)if(k.endsWith('.model'))models[k]=parseModel(await z.text(k));
+ const rels=await z.text('_rels/.rels');let rp=((rels||'').match(/Target="([^"]+\.model)"/i)||[])[1]||'3D/3dmodel.model';
+ rp=rp.replace(/^\//,'').toLowerCase();const rootKey=models[rp]?rp:Object.keys(models)[0];const root=models[rootKey];
+ let PJ={};try{PJ=JSON.parse(await z.text('Metadata/project_settings.config')||'{}')}catch{}
+ const ftype=PJ.filament_type||[],fcol=PJ.filament_colour||[];
+ const pct=v=>{if(Array.isArray(v))v=v[0];const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)&&n>=0&&n<=100?n:null};
+ let infSrc='archivo';let fileInf=pct(PJ.sparse_infill_density);
+ if(fileInf==null){for(const k of z.names)if(k.startsWith('metadata/')&&k.endsWith('.config')){const tx=await z.text(k),mm=/sparse_infill_density"?\s*[:=]\s*\[?\s*"?([\d.,]+)/.exec(tx||'');if(mm){fileInf=pct(mm[1]);if(fileInf!=null)break}}}
+ if(fileInf==null)infSrc='ajustes de la app';
+ const defInfill=fileInf??(+S.slice.infill);
+ const P=new DOMParser(),meta=(el,k)=>{for(const c of el.children)if(c.tagName==='metadata'&&c.getAttribute('key')===k)return c.getAttribute('value');return null};
+ const MS={obj:{},plates:[]};const msx=await z.text('Metadata/model_settings.config');
+ if(msx){const d=P.parseFromString(msx,'application/xml');
+  for(const o of d.documentElement.children){
+   if(o.tagName==='object'){const parts={};for(const p of o.children)if(p.tagName==='part')parts[p.getAttribute('id')]={ext:+meta(p,'extruder')||0,sub:p.getAttribute('subtype')||'normal_part',name:meta(p,'name')};
+    MS.obj[o.getAttribute('id')]={name:meta(o,'name'),ext:+meta(o,'extruder')||1,infill:pct(meta(o,'sparse_infill_density')),parts}}
+   if(o.tagName==='plate'){const pl={idx:+meta(o,'plater_id')||MS.plates.length+1,name:meta(o,'plater_name')||'',thumb:meta(o,'thumbnail_file'),inst:[]};
+    for(const mi of o.children)if(mi.tagName==='model_instance')pl.inst.push(meta(mi,'object_id')+':'+(meta(mi,'instance_id')||0));MS.plates.push(pl)}}}
+ const SL={};const six=await z.text('Metadata/slice_info.config');
+ if(six){const d=P.parseFromString(six,'application/xml');
+  for(const p of d.documentElement.children)if(p.tagName==='plate'){const idx=+meta(p,'index')||1,fil={},names=[];
+   for(const f of p.children){if(f.tagName==='filament')fil[f.getAttribute('id')]={g:parseFloat(f.getAttribute('used_g'))||0,type:f.getAttribute('type'),color:f.getAttribute('color')};
+    if(f.tagName==='object'&&f.getAttribute('skipped')!=='true')names.push(f.getAttribute('name'))}
+   const h=(parseFloat(meta(p,'prediction'))||0)/3600;if(h>0||Object.keys(fil).length)SL[idx]={h,fil,names}}}
+ const plates=new Map();const plOf={};
+ MS.plates.forEach(p=>{p.inst.forEach(k=>plOf[k]=p.idx)});
+ const getPlate=async idx=>{if(plates.has(idx))return plates.get(idx);const mp=MS.plates.find(p=>p.idx===idx);
+  let th='';if(idx>0){const b=await z.read(mp?.thumb||`Metadata/plate_${idx}.png`);if(b)th=await imgToThumb(b)}
+  const lh=pct(PJ.layer_height),qn=lh?S.qualities.reduce((a,q)=>Math.abs(q.layer-lh)<Math.abs(a.layer-lh)?q:a,S.qualities[0]):null;
+  const pl={id:uid(),q:SL[idx]&&qn?qn.id:null,name:(mp?.name)||(idx>0?`Placa ${idx}`:'Fuera de placa'),copies:1,hoursOv:null,chgOv:null,thumb:th,sliced:SL[idx]?{h:SL[idx].h,fil:SL[idx].fil}:null,pieces:[]};
+  plates.set(idx,pl);return pl};
+ const cnt={};const base=fname.replace(/\.3mf$/i,'');
+ for(const it of (root?.build||[])){const iid=cnt[it.oid]=(cnt[it.oid]??-1)+1;const so=MS.obj[it.oid];const leafs=[];
+  const walk=(key,oid,M,d)=>{const md=models[key];const o=md?.objects[oid];if(!o||d>8)return;
+   if(o.mesh)leafs.push({o,oid,M});for(const c of o.comps){const k2=c.path?c.path.replace(/^\//,'').toLowerCase():key;walk(models[k2]?k2:key,c.oid,mul(c.m,M),d+1)}};
+  walk(rootKey,it.oid,it.m,0);
+  const groups={};
+  for(const lf of leafs){const part=so?.parts?.[lf.oid];if(part&&part.sub!=='normal_part')continue;const ext=(part?.ext)||so?.ext||1;(groups[ext]=groups[ext]||[]).push(lf)}
+  const exts=Object.keys(groups);const nm=so?.name||root.objects[it.oid]?.name||base;
+  let idx=MS.plates.length?(plOf[it.oid+':'+iid]??0):1;const pl=await getPlate(idx);
+  for(const ext of exts){const lfs=groups[ext];let nt=0;lfs.forEach(l=>nt+=l.o.mesh.t.length);
+   const t=new Float32Array(nt*3),u=root.unit;let w=0,paint=false;
+   for(const {o,M} of lfs){const v=o.mesh.v,tr=o.mesh.t;paint=paint||o.paint;
+    for(let i=0;i<tr.length;i++){const j=tr[i]*3,x=v[j],y=v[j+1],zz=v[j+2];
+     t[w++]=(x*M[0]+y*M[3]+zz*M[6]+M[9])*u;t[w++]=(x*M[1]+y*M[4]+zz*M[7]+M[10])*u;t[w++]=(x*M[2]+y*M[5]+zz*M[8]+M[11])*u}}
+   const st=stats(t);if(st.vol<=0)continue;
+   const col=fcol[ext-1]||null,mid=matFor(ftype[ext-1]);
+   pl.pieces.push({id:uid(),name:exts.length>1?`${nm} (filamento ${ext})`:nm,matId:mid,color:(col||byId(S.materials,mid).color).slice(0,7),qty:1,scale:1,infill:so?.infill??defInfill,infSrc:so?.infill!=null?'ajuste propio del objeto':infSrc,supports:false,postId:S.post[0].id,gOv:null,fil:+ext,painted:paint,...st,_t:t})}}
+ for(const idx in SL){const pl=await getPlate(+idx);if(pl.pieces.length)continue;
+  for(const f in SL[idx].fil){const fd=SL[idx].fil[f],mid=matFor(fd.type),m=byId(S.materials,mid);
+   const nf=Object.keys(SL[idx].fil).length;pl.pieces.push({id:uid(),name:(SL[idx].names.join(', ')||base)+(nf>1?` (${fd.type||'filamento'} ${f})`:''),thumb:pl.thumb,matId:mid,color:(fd.color||m.color).slice(0,7),qty:1,scale:1,infill:defInfill,supports:false,postId:S.post[0].id,gOv:null,fil:+f,vol:fd.g/m.density,area:0,dims:[0,0,0]})}}
+ const lg=[`Archivo: ${fname} (${n0.format(buf.byteLength/1024)} KB)`,`Entradas: ${z.names.length} · modelos: ${Object.keys(models).join(', ')||'ninguno'}`,
+  `Objetos en la raíz: ${Object.keys(root?.objects||{}).length} · elementos en build: ${(root?.build||[]).length} · unidad ×${root?.unit}`,
+  `model_settings: ${msx?'sí':'no'} · placas declaradas: ${MS.plates.length} · objetos: ${Object.entries(MS.obj).map(([k,o])=>`${k}=${o.name}[ext ${o.ext}; partes ${Object.entries(o.parts).map(([pi,pp])=>pi+':'+pp.sub+'/'+pp.ext).join(',')}]`).join(' | ')}`,
+  `slice_info: ${six?Object.entries(SL).map(([k,v])=>`placa ${k}: ${n1.format(v.h)} h, ${Object.values(v.fil).map(f=>f.type+' '+f.g+'g').join('+')}`).join(' | '):'no laminado'}`,
+  `Filamentos del proyecto: ${ftype.map((t,i)=>`${i+1}=${t} ${fcol[i]||''}`).join(', ')||'sin datos'} · relleno ${defInfill}% (de ${infSrc}; valor en el archivo: ${JSON.stringify(PJ.sparse_infill_density??null)}; por defecto en la app: ${S.slice.infill}%) · claves del proyecto: ${Object.keys(PJ).length}`];
+ for(const [k,pl] of plates)lg.push(`Placa ${k} «${pl.name}»: ${pl.pieces.map(p=>`${p.name} [fil ${p.fil}, ${n1.format(p.vol)} cm³, ${p.dims.map(x=>n0.format(x)).join('×')} mm]`).join('; ')||'vacía'}`);
+ LASTLOG+=lg.join('\n')+'\n\n';
+ const out=[...plates.entries()].sort((a,b)=>(a[0]||999)-(b[0]||999)).map(e=>e[1]).filter(p=>p.pieces.length);
+ if(!out.length)throw new Error('No se encontraron objetos imprimibles en el 3MF');
+ return out}
+
+/* ---------- pedido ---------- */
+const qOf=pl=>byId(S.qualities,pl?.q)||byId(S.qualities,O.qualityId)||byId(S.qualities,'n')||S.qualities[0];
+const qName=q=>`${q.name} ${String(q.layer).replace('.',',')} mm`;
+function newOrder(){return {id:uid(),histId:null,number:'',client:'',contact:'',notes:'',by:LS.get('c3d.by')||'',printerId:S.printers[0].id,shipId:S.ship[0].id,designMin:0,discount:0,qualityId:(byId(S.qualities,'n')||S.qualities[0]).id,urgId:S.urgency[0]?.id,profId:S.profiles[0]?.id,laserId:S.lasers[0]?.id,plates:[],laser:[],example:false}}
+const LJ=()=>O.laser||(O.laser=[]);
+const LMODE={grabar:'Grabado',cortar:'Corte',ambos:'Grabado y corte'};
+function PF(){const p=byId(S.profiles||[],O.profId)||(S.profiles||[])[0]||{},g=(v,d)=>v===''||v==null||!isFinite(+v)?d:+v;
+ return {name:p.name||'',margin:g(p.margin,+S.price.margin||0),min:g(p.min,+S.price.min||0),minUnit:g(p.minUnit,+S.price.minUnit||0),minHour:g(p.minHour,+S.price.minHour||0),rate:g(p.rate,+S.labor.rate||0),designRate:g(p.designRate,+S.labor.designRate||0),qtyOn:p.qtyOn===''||p.qtyOn==null?!!S.price.qtyOn:String(p.qtyOn)==='1'||p.qtyOn===true}}
+function prim(){
+ const tri=(v,f)=>{const t=new Float32Array(f.length*9);f.forEach((q,i)=>q.forEach((k,j)=>t.set(v[k],i*9+j*3)));return t};
+ const box=(w,d,h)=>tri([[0,0,0],[w,0,0],[w,d,0],[0,d,0],[0,0,h],[w,0,h],[w,d,h],[0,d,h]],[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]]);
+ const cyl=(r,h,z0=0,n=48)=>{const v=[[0,0,z0],[0,0,z0+h]],f=[];for(let i=0;i<n;i++){const a=i/n*2*Math.PI;v.push([r*Math.cos(a),r*Math.sin(a),z0],[r*Math.cos(a),r*Math.sin(a),z0+h])}
+  for(let i=0;i<n;i++){const a=2+i*2,b=2+((i+1)%n)*2;f.push([0,b,a],[1,a+1,b+1],[a,b,b+1],[a,b+1,a+1])}return tri(v,f)};
+ const sph=(R,z0,la=18,lo=36)=>{const v=[],f=[];for(let i=0;i<=la;i++)for(let j=0;j<lo;j++){const p=i/la*Math.PI,t=j/lo*2*Math.PI;v.push([R*Math.sin(p)*Math.cos(t),R*Math.sin(p)*Math.sin(t),z0+R*Math.cos(p)])}
+  for(let i=0;i<la;i++)for(let j=0;j<lo;j++){const a=i*lo+j,b=i*lo+(j+1)%lo,c=(i+1)*lo+(j+1)%lo,d=(i+1)*lo+j;f.push([a,d,c],[a,c,b])}return tri(v,f)};
+ const cat=(...a)=>{const t=new Float32Array(a.reduce((s,x)=>s+x.length,0));let o=0;a.forEach(x=>{t.set(x,o);o+=x.length});return t};
+ return {fig:cat(sph(22,30),cyl(10,10,0)),base:cyl(34,8),key:box(50,22,4)}}
+function exampleOrder(){const o=newOrder(),g=prim();o.example=true;o.client='Laura Gómez';o.contact='600 000 000';o.designMin=15;o.shipId='e';
+ const pc=(name,t,matId,color,qty,extra={})=>{const st=stats(t);return {id:uid(),name,matId,color,qty,scale:1,infill:15,supports:false,postId:'n',gOv:null,fil:null,...st,_t:t,thumb:thumb(t,color),...extra}};
+ o.plates=[{id:uid(),name:'Placa 1',copies:1,hoursOv:null,chgOv:null,thumb:'',sliced:null,pieces:[pc('Figura (modelo de Tripo)',g.fig,'pla','#f2f2f2',1,{supports:true,postId:'s'}),pc('Peana',g.base,'petg','#1d1d1f',1)]},
+  {id:uid(),name:'Placa 2',copies:1,hoursOv:null,chgOv:null,thumb:'',sliced:null,pieces:[pc('Llavero con logo',g.key,'pla','#ff4f00',6)]}];
+ return o}
+let O=(()=>{const d=LS.get('c3d.draft');return d&&d.plates?d:exampleOrder()})();
+const IDB={p:null,open(){return this.p||(this.p=new Promise(ok=>{try{const r=indexedDB.open('c3d',1);r.onupgradeneeded=()=>r.result.createObjectStore('mesh');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}}))},
+ async put(id,t){const d=await this.open();if(!d)return;try{d.transaction('mesh','readwrite').objectStore('mesh').put({t,at:Date.now()},id)}catch{}},
+ async get(id){const d=await this.open();if(!d)return null;return new Promise(ok=>{try{const q=d.transaction('mesh').objectStore('mesh').get(id);q.onsuccess=()=>ok(q.result?.t||null);q.onerror=()=>ok(null)}catch{ok(null)}})},
+ async prune(keep=150){const d=await this.open();if(!d)return;try{const st=d.transaction('mesh','readwrite').objectStore('mesh'),all=[];st.openCursor().onsuccess=e=>{const c=e.target.result;if(c){all.push([c.key,c.value.at||0]);c.continue()}else{all.sort((a,b)=>b[1]-a[1]).slice(keep).forEach(([k])=>st.delete(k))}}}catch{}}};
+const meshSaved=new Set();
+async function hydrate(){let n=0;for(const p of allPieces())if(!p._t&&p.area>0){const t=await IDB.get(p.id);if(t){p._t=t;meshSaved.add(p.id+':'+(p._v||0));n++}}if(n)renderPlates(),recalc()}
+let draftT=0;function saveDraft(){clearTimeout(draftT);draftT=setTimeout(()=>{for(const p of allPieces()){const k=p.id+':'+(p._v||0);if(p._t&&!meshSaved.has(k)){meshSaved.add(k);IDB.put(p.id,p._t)}}const c=clone({...O,plates:O.plates.map(p=>({...p,pieces:p.pieces.map(({_t,...q})=>q)}))});if(!LS.set('c3d.draft',c)){c.plates.forEach(p=>{p.thumb='';p.pieces.forEach(q=>q.thumb='')});(c.laser||[]).forEach(j=>j.thumb='');LS.set('c3d.draft',c)}},500)}
+const allPieces=()=>O.plates.flatMap(p=>p.pieces);
+const findPiece=id=>{for(const pl of O.plates){const p=pl.pieces.find(q=>q.id===id);if(p)return [p,pl]}return [null,null]};
+
+/* ---------- cálculo ---------- */
+function calc(){
+ const PFv=PF(),pr=byId(S.printers,O.printerId)||S.printers[0],kwh=+S.cost.kwh||0,rate=PFv.rate;
+ const machH=(+pr.price||0)/Math.max(1,+pr.life||1)+(+pr.maint||0);
+ const res={pieces:{},plates:{},warn:[],grams:{},hours:0,units:0,lh:0,ljobs:0};
+ const c={mat:0,elec:0,mach:0,labor:0,post:0,fail:0,extra:0};
+ for(const pl of O.plates){const cp=Math.max(1,Math.round(+pl.copies||1)),Q=qOf(pl),lay=+Q.layer||.2,flow=Math.max(.1,(+pr.flow||18)*(+Q.speed||1)),sur=(+Q.sur||0)/100;
+  if(!pl.pieces.length){res.plates[pl.id]={h:0,g:0,chg:0,cp,Q};continue}
+  const est=pl.pieces.map(p=>{const m=byId(S.materials,p.matId)||S.materials[0],s=+p.scale||1,V=(p.vol||0)*s**3,A=(p.area||0)*s**2,Hh=(p.dims?.[2]||0)*s;
+   const sh=Math.min(V,A*(+S.slice.shell||0)/10);let pv=sh+(V-sh)*clamp(p.infill??S.slice.infill,0,100)/100;if(p.supports)pv*=1+(+S.slice.support||0)/100;
+   const raw=pv*m.density;let g=raw*(+S.slice.gFactor||1);const q=pl.sliced?1:Math.max(1,Math.round(+p.qty||1));return {p,m,g,raw,H:Hh,q,V}});
+  const gap=+S.slice.gap||0,ux=(+pr.bx||256)-2*(+S.slice.edge||0),uy=(+pr.by||256)-2*(+S.slice.edge||0);
+  est.forEach(e=>{const d=e.p.dims||[0,0,0],s=+e.p.scale||1,w=d[0]*s,dp=d[1]*s;if(!(w>0&&dp>0)){e.cap=Infinity;return}
+   const fit=(a,b)=>Math.floor((ux+gap)/(a+gap))*Math.floor((uy+gap)/(b+gap));e.cap=Math.max(fit(w,dp),fit(dp,w))});
+  const trays=pl.sliced?1:Math.max(1,Math.ceil(est.reduce((a,e)=>a+(e.cap>0?e.q/e.cap:e.q),0)-1e-9));
+  if(!pl.sliced&&est.some(e=>e.cap===0))res.warn.push(`En «${pl.name}» hay piezas que no caben en la cama: revisa el tamaño o la impresora.`);
+  const grp={};est.forEach(e=>{const k=e.m.id+'|'+(e.p.color||'');grp[k]=Math.max(grp[k]||0,e.H)});
+  let chg=Object.values(grp).sort((a,b)=>b-a).slice(1).reduce((a,h)=>a+h/lay,0);
+  if(pl.chgOv!==null&&pl.chgOv!==''&&isFinite(pl.chgOv))chg=+pl.chgOv;chg=Math.round(chg);
+  let plateH,purge=0;
+  if(pl.sliced){const by={};est.forEach(e=>{if(e.p.fil!=null&&pl.sliced.fil[e.p.fil])(by[e.p.fil]=by[e.p.fil]||[]).push(e)});
+   for(const f in by){const tot=by[f].reduce((a,e)=>a+e.V,0);by[f].forEach(e=>{e.g=pl.sliced.fil[f].g*(tot?e.V/tot:1/by[f].length)})}
+   plateH=pl.sliced.h;chg=null}
+  else{est.forEach(e=>{if(e.p.gOv>0)e.g=+e.p.gOv});const maxH=Math.max(0,...est.map(e=>e.H));
+   plateH=est.reduce((a,e)=>a+e.g/e.m.density/flow*e.q,0)+trays*(maxH/lay*(+pr.layerSec||0)/3600+chg*(+pr.changeSec||0)/3600+(+pr.warm||0)/60);
+   purge=trays*chg*(+pr.purgeG||0)}
+  if(pl.sliced)est.forEach(e=>{if(e.p.gOv>0)e.g=+e.p.gOv});
+  if(+pl.hoursOv>0)plateH=+pl.hoursOv;
+  const gs=est.reduce((a,e)=>a+e.g*e.q,0)||1;let plG=0;
+  for(const e of est){const share=e.g*e.q/gs,gU=e.g+purge*share/e.q,hU=plateH*share/e.q,u=e.q*cp,pp=byId(S.post,e.p.postId)||S.post[0];
+   const k={mat:gU*u*(+e.m.price||0)/1000,elec:hU*u*(+pr.watts||0)/1000*kwh,mach:hU*u*machH,
+    labor:((+pp.min||0)+(+S.labor.pieceMin||0))*u/60*rate+(+S.labor.plateMin||0)*cp*trays/60*rate*share,post:(+pp.eur||0)*u};
+   k.fail=(k.mat+k.elec+k.mach)*((+S.cost.fail||0)+(+e.m.fail||0))/100;
+   k.direct=k.mat+k.elec+k.mach+k.labor+k.post+k.fail;k.sur=k.direct*sur;
+   res.pieces[e.p.id]={g:gU,h:hU,u,k,raw:e.raw,H:e.H,Q,cap:pl.sliced?null:e.cap};for(const x in c)if(k[x]!=null)c[x]+=k[x];res.sur=(res.sur||0)+k.sur;
+   res.grams[e.m.name]=(res.grams[e.m.name]||0)+gU*u;res.units+=u;plG+=gU*u;
+   const d=e.p.dims||[0,0,0],s=+e.p.scale||1;if(d[0]*s>pr.bx||d[1]*s>pr.by||d[2]*s>pr.bz)res.warn.push(`«${e.p.name}» mide más que la cama de ${pr.name} (${pr.bx}×${pr.by}×${pr.bz} mm).`);
+   if(Math.max(...d.map(x=>x*s))>0&&Math.max(...d.map(x=>x*s))<3)res.warn.push(`«${e.p.name}» mide menos de 3 mm. Si el archivo estaba en centímetros o pulgadas, cambia el «Tamaño mayor».`);
+   if(!pl.sliced&&(e.p.infill??S.slice.infill)>=90)res.warn.push(`«${e.p.name}» tiene un relleno del ${e.p.infill??S.slice.infill} %: se cobra casi maciza. Comprueba que es correcto.`);
+   if(e.p.painted&&!pl.sliced)res.warn.push(`«${e.p.name}» está pintada en varios colores: los cambios de color no se pueden estimar. Indícalos en la placa o sube el 3MF laminado.`)}
+  res.jobs=res.jobs||[];for(let i=0;i<trays*cp;i++)res.jobs.push(plateH/trays);
+  res.hours+=plateH*cp;res.plates[pl.id]={h:plateH,g:plG/cp,chg:chg==null?null:chg*trays,cp,Q,trays}}
+ const L=byId(S.lasers||[],O.laserId)||(S.lasers||[])[0];
+ if(L)for(const j of LJ()){const lm=byId(S.lmats,j.lmatId)||S.lmats[0],u=Math.max(1,Math.round(+j.qty||1)),jw=+j.w||0,jh=+j.h||0;
+  const doE=j.mode!=='cortar',doC=j.mode!=='grabar',engA=doE?jw*jh/100*clamp(j.cov??.3,0,1):0,cutL=doC?(+j.cut>0?+j.cut:2*(jw+jh)):0;
+  const engMin=doE?engA/Math.max(.1,+lm.eng||1):0,cutMin=doC&&+lm.cut>0?cutL*Math.max(1,+lm.passes||1)/(+lm.cut)/60:0;
+  if(doC&&!(+lm.cut>0))res.warn.push(`«${j.name}»: ${lm.name} no se corta con el láser (velocidad de corte 0 en Ajustes › Láser). Solo se cobra el grabado.`);
+  const tU=+j.tOv>0?+j.tOv:engMin+cutMin,mh=tU*u/60,lmh=(+L.price||0)/Math.max(1,+L.life||1)+(+L.maint||0);
+  const k={mat:j.own?0:((jw+10)*(jh+10)/1e6*(+lm.price||0)+(+lm.unit||0))*u,elec:mh*(+L.watts||0)/1000*kwh,mach:mh*lmh,labor:((+S.laser.setupMin||0)+(+S.laser.pieceMin||0)*u)/60*rate,post:0};
+  k.fail=(k.mat+k.elec+k.mach)*(+S.laser.fail||0)/100;k.direct=k.mat+k.elec+k.mach+k.labor+k.post+k.fail;k.sur=0;
+  res.pieces[j.id]={g:0,h:tU/60,u,k,Q:null,cap:null,laser:true,tU,engA,cutL};for(const x in c)if(k[x]!=null)c[x]+=k[x];
+  res.lh+=mh;res.ljobs++;res.units+=u;
+  const ax=+L.ax||120,ay=+L.ay||160;if(jw>0&&jh>0&&!((jw<=ax&&jh<=ay)||(jw<=ay&&jh<=ax)))res.warn.push(`«${j.name}» (${n0.format(jw)} × ${n0.format(jh)} mm) no cabe en el área de ${L.name} (${ax} × ${ay} mm). Si usas la extensión deslizante, cambia el área en Ajustes › Láser.`);
+  if(!(jw>0&&jh>0))res.warn.push(`«${j.name}»: indica el ancho y el alto del trabajo láser.`)}
+ const dRate=PFv.designRate>0?PFv.designRate:rate,orderLabor=(+S.labor.prepMin||0)/60*rate+(+O.designMin||0)/60*dRate;c.labor+=orderLabor;
+ const xs=[];for(const x of S.extras){if(!x.on||x.type==='pct')continue;const HH=res.hours+res.lh,v=x.type==='pedido'?+x.val:x.type==='hora'?x.val*HH:x.val/Math.max(1,+S.cost.monthH||1)*HH;c.extra+=v||0;xs.push([x.name,v])}
+ let cost=c.mat+c.elec+c.mach+c.labor+c.post+c.fail+c.extra;
+ const pct=S.extras.filter(x=>x.on&&x.type==='pct').reduce((a,x)=>a+(+x.val||0),0);c.extra+=cost*pct/100;cost*=1+pct/100;
+ const iva=(+S.price.iva||0)/100,ship=byId(S.ship,O.shipId)||S.ship[0];
+ res.c=c;res.cost=cost;res.xs=xs;res.ship=ship;res.iva=iva;
+ if(!res.units){res.lines=[];res.base=0;res.ivaV=0;res.total=0;res.profit=0;return res}
+ const m0=1+PFv.margin/100,urg=byId(S.urgency,O.urgId)||S.urgency[0]||{name:'',pct:0,days:''},disc=clamp(+O.discount||0,0,100);
+ const qd=u=>PFv.qtyOn?Math.max(0,...(S.qtyDisc||[]).filter(t=>u>=+t.min).map(t=>clamp(+t.pct||0,0,90))):0;
+ const FX={};for(const p of allPieces())if(+p.fixU>0&&res.pieces[p.id])FX[p.id]=+p.fixU;for(const j of LJ())if(+j.fixU>0&&res.pieces[j.id])FX[j.id]=+j.fixU;
+ const ids=Object.keys(res.pieces),cIds=ids.filter(id=>!FX[id]),fIds=ids.filter(id=>FX[id]),ds=id=>res.pieces[id].k.direct+res.pieces[id].k.sur;
+ const costF=fIds.reduce((a,id)=>a+ds(id),0),dsumC=cIds.reduce((a,id)=>a+ds(id),0)||1;
+ const base0=cIds.length?Math.max(0,cost+(res.sur||0)-costF)*m0:0;let qdV=0,qdC=0,fixT=0;const w={};
+ for(const id of cIds){const rp=res.pieces[id];rp.qd=qd(rp.u);const v=base0*ds(id)/dsumC;w[id]=v*(1-rp.qd/100);qdC+=v*rp.qd/100}
+ for(const id of fIds){const rp=res.pieces[id];rp.qd=qd(rp.u);const v=FX[id]/(1+iva)*rp.u;qdV+=v*rp.qd/100;fixT+=v*(1-rp.qd/100)}
+ qdV+=qdC;let baseC=base0-qdC;const up=(+urg.pct||0)/100,M=(1+up)*(1-disc/100);const urgV=(baseC+fixT)*up,discV=(baseC+fixT)*(1+up)*disc/100;baseC*=M;let fixM=M;
+ const tot=baseC+fixT*fixM,minH=r2(PFv.minHour*res.hours+(+S.laser.minHour||0)*res.lh);res.minH=minH;let fl=0;
+ if(minH>PFv.min&&tot<minH-.005){fl=minH;res.warn.push(`Se aplica el mínimo por hora de máquina (${[res.hours?`${fh(res.hours)} de impresora a ${E(PFv.minHour)}/h`:'',res.lh?`${fh(res.lh)} de láser a ${E(+S.laser.minHour||0)}/h`:''].filter(Boolean).join(' + ')}): ${E(minH)} sin IVA.`)}
+ else if(tot<PFv.min-.005){fl=PFv.min;res.warn.push(`Se aplica el precio mínimo por pedido de ${E(PFv.min)} sin IVA (${E(PFv.min*(1+iva))} con IVA).`)}
+ if(fl){if(cIds.length)baseC+=fl-tot;else if(fixT>0)fixM*=fl/(fixT*fixM)}
+ const stp=+S.price.round||0;if(stp>0&&cIds.length)baseC=Math.ceil(baseC*(1+iva)/stp-1e-9)*stp/(1+iva);
+ const wsum=cIds.reduce((a,id)=>a+w[id],0)||1;
+ res.lines=[];let pb=0,gF=0,fLines=0;
+ const price=(id,name,minU)=>{const rp=res.pieces[id];rp.floor=false;rp.fix=!!FX[id];
+  if(rp.fix){rp.gross=r2(FX[id]*rp.u*(1-rp.qd/100)*fixM);rp.line=r2(rp.gross/(1+iva));rp.unit=r2(rp.line/rp.u);gF+=rp.gross;fLines+=rp.line}
+  else{rp.unit=r2(baseC*w[id]/wsum/rp.u);const mu=+(minU>0?minU:PFv.minUnit)||0;if(mu>0&&rp.unit<mu){rp.unit=r2(mu);rp.floor=true;res.warn.push(`«${name}» sube al precio mínimo de ${E(mu)}/ud sin IVA (por costes saldría a menos).`)}rp.line=r2(rp.unit*rp.u)}
+  pb+=rp.line;if(rp.fix&&rp.line<rp.k.direct-rp.k.labor)res.warn.push(`«${name}»: con el precio fijo no cubres ni el material y la máquina (${E((rp.k.direct-rp.k.labor)/rp.u)}/ud sin IVA).`);return rp};
+ for(const pl of O.plates)for(const p of pl.pieces){if(!res.pieces[p.id])continue;const rp=price(p.id,p.name,p.minU);
+  const m=byId(S.materials,p.matId)||S.materials[0],s=+p.scale||1;
+  res.lines.push({name:p.name,mat:m.name,q:qName(rp.Q),qd:rp.floor?0:rp.qd,color:p.color,dims:(p.dims||[0,0,0]).map(x=>Math.round(x*s)),qty:rp.u,unit:rp.unit,line:rp.line,gross:rp.fix?rp.gross:null,pid:p.id})}
+ for(const j of LJ()){if(!res.pieces[j.id])continue;const rp=price(j.id,j.name,j.minU);
+  const lm=byId(S.lmats,j.lmatId)||S.lmats[0];res.lines.push({name:j.name,mat:lm.name+(j.own?' (lo aporta el cliente)':''),q:'Láser · '+(LMODE[j.mode]||LMODE.grabar),qd:rp.floor?0:rp.qd,color:lm.color||'#888888',dims:[Math.round(+j.w||0),Math.round(+j.h||0)],qty:rp.u,unit:rp.unit,line:rp.line,gross:rp.fix?rp.gross:null,pid:j.id})}
+ res.prof=PFv.name;res.qdV=qdV;res.urgV=urgV;res.discV=discV;res.urg=urg;
+ {const P=Math.max(1,S.printers.length),load=new Array(P).fill(0);[...(res.jobs||[])].sort((a,b)=>b-a).forEach(j=>{const i=load.indexOf(Math.min(...load));load[i]+=j});
+  const mk=Math.max(...load),hd=clamp(+S.prod.hoursDay||16,1,24),lpd=res.lh>0?Math.ceil(res.lh/hd-1e-9):0,pd=Math.max(1,Math.ceil(mk/hd-1e-9),lpd),days=pd+Math.max(0,Math.round(+S.prod.buffer||0));
+  res.prod={mk,pd,days,P,trays:(res.jobs||[]).length};res.plazo=urg.days?urg.days:`${days} día${days>1?'s':''} laborable${days>1?'s':''}`;
+  if(+urg.d>0&&pd>+urg.d)res.warn.push(`No da tiempo para «${urg.name}»: imprimir lleva unos ${pd} días con ${P} impresora${P>1?'s':''} a ${hd} h/día.`)}
+ const use={};for(const pl of O.plates)for(const p of pl.pieces){const rp=res.pieces[p.id];if(!rp)continue;const k=p.matId+'|'+(p.color||'').toLowerCase();use[k]=use[k]||{matId:p.matId,color:(p.color||'').toLowerCase(),g:0};use[k].g+=rp.g*rp.u}
+ res.use=Object.values(use).map(u=>({...u,g:r2(u.g)}));
+ for(const u of res.use){if(!ST.items.some(i=>i.matId===u.matId))continue;const it=stockFind(u.matId,u.color),mn=(byId(S.materials,u.matId)||{}).name||'';
+  if(!it)res.warn.push(`No tienes ${mn} de este color (${u.color}) en el stock.`);else if(it.g<u.g)res.warn.push(`Falta filamento: quedan ${n0.format(it.g)} g de «${it.name||mn}» y este pedido necesita ${n0.format(u.g)} g.`)}
+ res.base=r2(pb);{const sh=+ship.price||0;res.total=r2(gF+(res.base-r2(fLines)+sh)*(1+iva));res.ivaV=r2(res.total-res.base-sh)}
+ res.profit=res.base-cost+(+ship.price||0)-(+ship.cost||0);res.disc=disc;
+ res.mine=res.profit+c.labor;if(res.profit<0)res.warn.push(res.mine>0?`No llegas a cobrar tu tiempo a ${E(rate)}/h, pero en dinero ganas: te quedan ${E(res.mine)} contando tu mano de obra.`:`Con este precio pierdes dinero (${E(-res.mine)} aunque no cuentes tu tiempo). Revisa el precio.`);
+ return res}
+
+/* ---------- pintar presupuesto ---------- */
+const PARTS=[['mat','Material','#ff4f00'],['elec','Electricidad','#ffb000'],['mach','Desgaste y mantenimiento','#8a8f98'],['labor','Mano de obra','#4f9dff'],['post','Postprocesado','#b46bff'],['fail','Fallos','#ff5c7a'],['extra','Costes extra','#36c2b4'],['profit','Beneficio','#3ccf6e'],['ship','Envío','#c9ccd1'],['iva','IVA','#5d6168']];
+function optList(a,sel){return a.map(x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(x.name)}</option>`).join('')}
+function renderClient(){for(const el of document.querySelectorAll('[data-o]')){const k=el.dataset.o;
+  if(k==='printerId')el.innerHTML=optList(S.printers,O.printerId);else if(k==='urgId')el.innerHTML=optList(S.urgency.map(u=>({...u,name:`${u.name}${+u.pct?' · +'+u.pct+' %':''}`})),O.urgId||S.urgency[0]?.id);else if(k==='qualityId')el.innerHTML=optList(S.qualities.map(q=>({...q,name:qName(q)+(+q.sur?` · +${q.sur} %`:'')})),O.qualityId||'n');else if(k==='profId')el.innerHTML=optList(S.profiles||[],O.profId||S.profiles?.[0]?.id);else if(k==='shipId')el.innerHTML=optList(S.ship.map(s=>({...s,name:`${s.name}${+s.price?' · '+E(s.price):''}`})),O.shipId);
+  if(document.activeElement!==el)el.value=O[k]??''}
+ $('#qTitle').textContent=O.histId?`Presupuesto ${O.number}`:'Nuevo presupuesto';$('#bSave').textContent=O.histId?`Actualizar ${O.number}`:'Guardar en el historial';
+ $('#exBanner').hidden=!O.example}
+function pieceHTML(p,pl){const m=byId(S.materials,p.matId)||S.materials[0],s=+p.scale||1,d=(p.dims||[0,0,0]).map(x=>x*s),mx=Math.max(...d);
+ const src=p.thumb||'';const sl=!!pl.sliced;
+ return `<div class="pc${openSet.has(p.id)?' open':''}" data-piece="${p.id}">
+ ${p._t||p.area>0?`<button class="thb" data-act="view" aria-label="Ver «${esc(p.name)}» en 3D" title="Ver en 3D">${src?`<img class="th" src="${esc(src)}" alt="">`:`<span class="th" style="background:${esc(p.color||m.color)}"></span>`}<i>3D</i></button>`:src?`<img class="th" src="${esc(src)}" alt="">`:`<div class="th" style="background:${esc(p.color||m.color)}"></div>`}
+ <div><input class="pcname" data-f="name" value="${esc(p.name)}" aria-label="Nombre de la pieza"><div class="dims" id="pd-${p.id}">${mx>0?d.map(x=>n0.format(x)).join(' × ')+' mm · ':''}${n1.format((p.vol||0)*s**3)} cm³${!sl?` · relleno ${p.infill??S.slice.infill} %`:''}${p.painted?' · multicolor':''}</div></div>
+ <div class="pcout" id="po-${p.id}"></div>
+ <div class="pcf">
+  <label class="fld mat"><span>Material</span><select data-f="matId">${optList(S.materials,p.matId)}</select></label>
+  <label class="fld col"><span>Color</span><input type="color" data-f="color" value="${esc(p.color||m.color)}"></label>
+  <label class="fld"><span>Cantidad</span><input type="number" min="1" step="1" data-f="qty" value="${sl?1:p.qty}"${sl?' disabled title="En una placa laminada la cantidad la marca el archivo; usa «Veces que se imprime»"':''}></label>
+  <label class="fld"><span>Precio fijo/ud con IVA</span><div class="iu"><input type="number" min="0" step="0.1" data-f="fixU" value="${p.fixU??''}" placeholder="auto"><em>€</em></div></label>
+  ${mx>0?`<label class="fld"><span>Tamaño mayor</span><div class="iu"><input type="number" min="1" step="1" data-f="size" value="${Math.round(mx*10)/10}"><em>mm</em></div></label>`:''}
+  <label class="fld post"><span>Postprocesado</span><select data-f="postId">${optList(S.post,p.postId)}</select></label>
+  <label class="fld more"><span>Relleno</span><div class="iu"><input type="number" min="0" max="100" data-f="infill" value="${p.infill??S.slice.infill}"${sl?' disabled':''}><em>%</em></div></label>
+  <label class="fld more"><span>Precio mín./ud sin IVA</span><div class="iu"><input type="number" min="0" step="0.05" data-f="minU" value="${p.minU??''}" placeholder="${esc(String(S.price.minUnit||0).replace('.',','))}"><em>€</em></div></label>
+  <label class="fld more"><span>Gramos reales</span><div class="iu"><input type="number" min="0" step="0.1" data-f="gOv" value="${p.gOv??''}" placeholder="auto"><em>g/ud</em></div></label>
+  <label class="fld more"><span>Escala</span><div class="iu"><input type="number" min="1" step="1" data-f="pct" value="${Math.round(s*1000)/10}"><em>%</em></div></label>
+  <label class="fld more"><span>Mover a</span><select data-f="plate">${O.plates.map(q=>`<option value="${q.id}"${q.id===pl.id?' selected':''}>${esc(q.name)}</option>`).join('')}<option value="new">Placa nueva</option></select></label>
+  ${!sl&&p.vol>0?`<div class="calib more"><span>¿Ya la laminaste sola en Bambu Studio? Escribe lo que te dice y la app aprende a estimar mejor:</span>
+   <label class="fld"><span>Gramos</span><div class="iu"><input type="number" min="0" step="0.1" data-c="g" inputmode="decimal"><em>g</em></div></label>
+   <label class="fld"><span>Tiempo</span><div class="iu"><input type="number" min="0" step="1" data-c="h" placeholder="0"><em>h</em><input type="number" min="0" max="59" step="1" data-c="m" placeholder="0"><em>min</em></div></label>
+   <button class="btn ghost sm" data-act="calib">Calibrar</button></div>`:''}
+  <label class="fld more chk"><span>Soportes</span><input type="checkbox" data-f="supports"${p.supports?' checked':''}${sl?' disabled':''}></label>
+  <span class="acts"><button class="link" data-act="more">${openSet.has(p.id)?'Menos':'Más opciones'}</button>${p._t||p.area>0?'<button class="link" data-act="view">Ver en 3D</button>':''}<button class="link" data-act="dup">Duplicar</button><button class="link del" data-act="delpiece">Quitar</button></span>
+ </div></div>`}
+function renderPlates(){
+ if(!O.plates.length){$('#plates').innerHTML=LJ().length?'':'<div class="panel empty">Todavía no hay piezas. Sube un archivo para empezar.</div>';return}
+ $('#plates').innerHTML=O.plates.map((pl,i)=>`<section class="plate" data-plate="${pl.id}">
+ <header class="ph">${pl.thumb?`<img class="pthumb" src="${esc(pl.thumb)}" alt="">`:`<div class="pthumb">${i+1}</div>`}
+  <div><div class="pt"><input class="pname" data-f="name" value="${esc(pl.name)}" aria-label="Nombre de la placa"><span class="tag ${pl.sliced?'ok':'est'}">${pl.sliced?'Datos exactos del laminador':'Estimado'}</span></div><div class="pmeta" id="pm-${pl.id}"></div></div>
+  <button class="link del" data-act="delplate">Quitar placa</button>
+  <div class="popts">
+   <label class="fld"><span>Calidad</span><select data-f="q"${pl.sliced?' disabled title="La calidad la marca el archivo laminado"':''}><option value="">Como el pedido (${esc(qOf(null).name)})</option>${S.qualities.map(q=>`<option value="${esc(q.id)}"${q.id===pl.q?' selected':''}>${esc(qName(q))}</option>`).join('')}</select></label>
+   <label class="fld"><span>Veces que se imprime</span><input type="number" min="1" step="1" data-f="copies" value="${pl.copies||1}"></label>
+   <label class="fld"><span>Horas reales</span><input type="number" min="0" step="0.05" data-f="hoursOv" value="${pl.hoursOv??''}" placeholder="auto"></label>
+   ${pl.sliced?'':`<label class="fld"><span>Cambios de color</span><input type="number" min="0" step="1" data-f="chgOv" value="${pl.chgOv??''}" placeholder="auto"></label>`}
+  </div></header>
+ ${pl.pieces.length?pl.pieces.map(p=>pieceHTML(p,pl)).join(''):'<div class="empty">Placa vacía: mueve piezas aquí desde «Más opciones».</div>'}
+ </section>`).join('')}
+function recalc(){R=calc();const r=R;
+ for(const pl of O.plates){const rp=r.plates[pl.id],el=document.getElementById('pm-'+pl.id);if(el&&rp)el.innerHTML=`<b>${fh(rp.h)}</b> · ${n1.format(rp.g)} g · ${esc(rp.Q?qName(rp.Q):'')}${rp.trays>1?` · <b>${rp.trays} bandejas</b>`:''}${rp.chg?` · ${rp.chg} cambios de color`:''}${rp.cp>1?` · ×${rp.cp}`:''}`;
+  for(const p of pl.pieces){const q=r.pieces[p.id],o=document.getElementById('po-'+p.id);if(o&&q)o.innerHTML=`<b>${E(q.unit)}${q.u>1?'/ud':''}</b>${n1.format(q.g)} g · ${fh(q.h)}${q.u>1?` · ${q.u} uds = ${E(q.line)}`:''}${q.floor?' · precio mínimo':''}${q.fix?` · precio fijo (${E(q.unit*(1+r.iva))} con IVA) · material y máquina ${E((q.k.direct-q.k.labor)/q.u)}/ud`:''}${q.cap&&isFinite(q.cap)&&q.u>1?` · caben ${q.cap} por bandeja`:''}${q.qd&&!q.floor?` · −${q.qd} % por cantidad`:''}`}}
+ for(const j of LJ()){const q=r.pieces[j.id],o=document.getElementById('lo-'+j.id);if(o&&q)o.innerHTML=`<b>${E(q.unit)}${q.u>1?'/ud':''}</b>${fmin(q.tU)}${q.u>1?'/ud':''} de láser${q.u>1?` · ${q.u} uds = ${E(q.line)}`:''}${q.floor?' · precio mínimo':''}${q.fix?` · precio fijo (${E(q.unit*(1+r.iva))} con IVA) · material y máquina ${E((q.k.direct-q.k.labor)/q.u)}/ud`:''}${q.qd&&!q.floor?` · −${q.qd} % por cantidad`:''}`;const d=document.getElementById('ld-'+j.id);if(d&&q)d.textContent=ldims(j,q)}
+ {const lm=document.getElementById('lmeta');if(lm)lm.innerHTML=`<b>${fh(r.lh)}</b> de láser · ${r.ljobs} trabajo${r.ljobs>1?'s':''}`}
+ const t=$('#rTotal');if(t.textContent!==E(r.total)){t.textContent=E(r.total);t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),300)}
+ $('#mTotal').textContent=E(r.total);
+ $('#rSub').textContent=r.total?`${E(r.base)} piezas${+r.ship.price?` + ${E(r.ship.price)} envío`:''} + ${E(r.ivaV)} IVA (${S.price.iva} %)`:'Sube un archivo para calcular';
+ const pf=$('#rProfit');pf.className='profit'+(r.profit<0?' neg':'');pf.innerHTML=r.total?`Beneficio estimado <b>${E(r.profit)}</b> (${n0.format(r.base?r.profit/(r.base+(+r.ship.price||0))*100:0)} % del precio sin IVA) · coste ${E(r.cost)}${r.c.labor>.005?`<br>Para ti, sumando tu mano de obra (${E(r.c.labor)}): <b>${E(r.mine)}</b>`:''}`:'';
+ const v={...r.c,profit:Math.max(0,r.base-r.cost),ship:+r.ship.price||0,iva:r.ivaV},tot=Object.values(v).reduce((a,b)=>a+b,0)||1;
+ $('#rBar').innerHTML=PARTS.map(([k,,col])=>v[k]>0?`<span style="width:${v[k]/tot*100}%;background:${col}"></span>`:'').join('');
+ $('#rLegend').innerHTML=PARTS.filter(([k])=>v[k]>0.004).map(([k,l,col])=>`<div><i style="background:${col}"></i><span>${l}</span><em>${E(v[k])}</em><small>${n0.format(v[k]/tot*100)} %</small></div>`).join('');
+ const gm=Object.entries(r.grams).map(([k,g])=>`${esc(k)} ${n0.format(g)} g`).join(' · ');
+ $('#rStats').innerHTML=r.units?`${r.hours?`<div>Impresión <b>${fh(r.hours)}</b> en ${O.plates.filter(p=>p.pieces.length).length} placa(s)</div>`:''}${r.lh?`<div>Láser <b>${fh(r.lh)}</b> en ${r.ljobs} trabajo${r.ljobs>1?'s':''}</div>`:''}${r.prof?`<div>Perfil de precio: <b>${esc(r.prof)}</b></div>`:''}<div><b>${r.units}</b> pieza${r.units>1?'s':''}${gm?' · '+gm:''}</div>${r.qdV>.005?`<div>Descuento por cantidad <b>−${E(r.qdV)}</b></div>`:''}${r.urgV>.005?`<div>Recargo ${esc(r.urg.name)} <b>+${E(r.urgV)}</b></div>`:''}${r.discV>.005?`<div>Descuento manual <b>−${E(r.discV)}</b></div>`:''}${r.prod?`${r.prod.trays?`<div>Producción: <b>${r.prod.trays} bandeja${r.prod.trays>1?'s':''}</b> en ${r.prod.P} impresora${r.prod.P>1?'s':''} · unas ${fh(r.prod.mk)} de máquina por impresora</div>`:''}<div>Plazo de entrega: <b>${esc(r.plazo)}</b></div>`:''}`:'';
+ $('#rWarn').innerHTML=[...new Set(r.warn)].map(w=>`<div>${esc(w)}</div>`).join('')+(O.plates.some(p=>p.sliced)?'<div class="info">Las placas laminadas usan el tiempo y los gramos de Bambu Studio.</div>':'');
+ for(const id of ['bSave','bPdf','bCopy'])$('#'+id).disabled=!r.units}
+function renderQuote(){renderClient();renderPlates();renderLaser();recalc();const est=O.plates.filter(p=>!p.sliced).flatMap(p=>p.pieces);$('#bulk').hidden=!est.length;if(est.length&&document.activeElement!==$('#bulkInf'))$('#bulkInf').value=est[0].infill??S.slice.infill}
+
+/* ---------- eventos del presupuesto ---------- */
+const msg=(t,err)=>{const m=$('#rMsg');m.textContent=t;m.className='rmsg'+(err?' err':'');clearTimeout(msg.t);msg.t=setTimeout(()=>m.textContent='',6000)};
+document.querySelector('#v-cotizar .panel').addEventListener('input',e=>{const k=e.target.dataset.o;if(!k)return;let v=e.target.value;if(e.target.type==='number')v=v===''?0:parseFloat(v);O[k]=v;if(k==='by')LS.set('c3d.by',v);if(k==='qualityId')renderPlates();recalc();saveDraft()});
+const val=el=>el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?null:parseFloat(el.value)):el.value;
+$('#plates').addEventListener('input',e=>{const el=e.target,f=el.dataset.f;if(!f||f==='plate')return;
+ const pe=el.closest('[data-piece]'),ple=el.closest('[data-plate]');const v=val(el);
+ if(pe){const [p]=findPiece(pe.dataset.piece);if(!p)return;const mx=Math.max(...(p.dims||[0]));
+  if(f==='size'){if(v>0&&mx>0)p.scale=v/mx}else if(f==='pct'){if(v>0)p.scale=v/100}else if(f==='qty'){p.qty=Math.max(1,Math.round(v||1))}else p[f]=v;
+  if(f==='size'||f==='pct'){const s=+p.scale||1,d=(p.dims||[0,0,0]).map(x=>x*s);document.getElementById('pd-'+p.id).textContent=`${d.map(x=>n0.format(x)).join(' × ')} mm · ${n1.format(p.vol*s**3)} cm³ · relleno ${p.infill??S.slice.infill} %`;
+   const o=pe.querySelector(f==='size'?'[data-f=pct]':'[data-f=size]');if(o)o.value=f==='size'?Math.round(s*1000)/10:Math.round(mx*s*10)/10}}
+ else if(ple){const pl=O.plates.find(q=>q.id===ple.dataset.plate);if(pl)pl[f]=f==='copies'?Math.max(1,Math.round(v||1)):f==='q'?(v||null):v}
+ recalc();saveDraft()});
+$('#plates').addEventListener('change',e=>{const el=e.target,f=el.dataset.f,pe=el.closest('[data-piece]');if(!pe)return;const [p,pl]=findPiece(pe.dataset.piece);if(!p)return;
+ if(f==='color'&&p._t){p.thumb=thumb(p._t,p.color);renderPlates();recalc()}
+ if(f==='plate'){let to=O.plates.find(q=>q.id===el.value);if(el.value==='new'){to={id:uid(),name:`Placa ${O.plates.length+1}`,copies:1,hoursOv:null,chgOv:null,thumb:'',sliced:null,pieces:[]};O.plates.push(to)}
+  if(to&&to!==pl){pl.pieces=pl.pieces.filter(q=>q!==p);to.pieces.push(p);if(to.sliced){to.sliced=null}if(pl.sliced)pl.sliced=null;renderPlates();recalc();saveDraft();msg('Pieza movida. Las placas cambiadas pasan a estimarse.')}}});
+$('#plates').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,pe=b.closest('[data-piece]'),ple=b.closest('[data-plate]');
+ if(a==='delplate'){if(b.dataset.sure){O.plates=O.plates.filter(q=>q.id!==ple.dataset.plate);renderQuote();saveDraft()}else{b.dataset.sure=1;b.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Quitar placa'}},3000)}return}
+ if(!pe)return;const [p,pl]=findPiece(pe.dataset.piece);if(!p)return;
+ if(a==='calib'){const gv=parseFloat(pe.querySelector('[data-c=g]').value),hv=(parseFloat(pe.querySelector('[data-c=h]').value)||0)+(parseFloat(pe.querySelector('[data-c=m]').value)||0)/60;calibrate(p,gv,hv);return}
+ if(a==='more'){openSet.has(p.id)?openSet.delete(p.id):openSet.add(p.id);pe.classList.toggle('open');b.textContent=openSet.has(p.id)?'Menos':'Más opciones'}
+ if(a==='view'){openViewer(p);return}
+ if(a==='dup'){const c={...clone({...p,_t:null}),id:uid(),_t:p._t};pl.pieces.splice(pl.pieces.indexOf(p)+1,0,c);if(pl.sliced)pl.sliced=null;renderPlates();recalc();saveDraft()}
+ if(a==='delpiece'){pl.pieces=pl.pieces.filter(q=>q!==p);if(pl.sliced&&pl.pieces.length)pl.sliced=null;if(!pl.pieces.length)O.plates=O.plates.filter(q=>q!==pl);renderPlates();recalc();saveDraft()}});
+$('#addPlate').onclick=()=>{if(O.example){O.plates=[];O.example=false}O.plates.push({id:uid(),name:`Placa ${O.plates.length+1}`,copies:1,hoursOv:null,chgOv:null,thumb:'',sliced:null,pieces:[]});renderQuote();saveDraft()};
+$('#bulkGo').onclick=()=>{const v=parseFloat($('#bulkInf').value);if(!(v>=0&&v<=100))return;O.plates.filter(p=>!p.sliced).forEach(p=>p.pieces.forEach(q=>q.infill=v));renderQuote();saveDraft();msg(`Relleno del ${v} % aplicado a todas las piezas estimadas.`)};
+$('#exClear').onclick=()=>{O=newOrder();renderQuote();saveDraft()};
+
+function calibrate(p,realG,realH){const rp=R?.pieces[p.id];if(!rp||!(realG>0)){msg('Escribe al menos los gramos que te da Bambu Studio.',true);return}
+ const pr=byId(S.printers,O.printerId)||S.printers[0],m=byId(S.materials,p.matId)||S.materials[0],q=1;
+ const Q=rp.Q||qOf(null),ovh=rp.H/(+Q.layer||.2)*(+pr.layerSec||0)/3600+(+pr.warm||0)/60;
+ S.calib=[...(S.calib||[]),{id:uid(),date:Date.now(),name:p.name,pr:pr.id,mat:m.name,dens:m.density,raw:r2(rp.raw/q),realG,realH:realH>0?r2(realH):null,ovh:r2(ovh),sp:+Q.speed||1}].slice(-20);
+ const before={g:rp.raw*(+S.slice.gFactor||1),f:pr.flow};applyCalib();recalc();
+ const ratio=realG/rp.raw,odd=ratio<.6||ratio>1.6;
+ saveSettings().then(ok=>msg(odd?`Ojo: Bambu Studio da ${n1.format(ratio)} veces lo estimado. Revisa que la laminaras sola, con el mismo relleno y a la misma escala. Puedes quitar este dato en Ajustes › Calibración.`:`Calibrado con «${p.name}»: material ×${n1.format(S.slice.gFactor)}, caudal ${n1.format(pr.flow)} cm³/h. ${ok?(DB?'Guardado para todo el equipo.':'Guardado en este navegador.'):'No se pudo guardar.'}`,odd||!ok));
+ if(!p.gOv){/* la propia pieza usa ahora el dato real */p.gOv=realG;if(realH>0&&O.plates.find(pl=>pl.pieces.length===1&&pl.pieces[0]===p))O.plates.find(pl=>pl.pieces[0]===p).hoursOv=r2(realH)}
+ renderPlates();recalc();saveDraft()}
+function applyCalib(){const cs=S.calib||[];const rs=cs.filter(c=>c.raw>0).map(c=>clamp(c.realG/c.raw,.5,2));
+ S.slice.gFactor=rs.length?r2(rs.reduce((a,b)=>a+b,0)/rs.length*1000)/1000:1;
+ for(const pr of S.printers){const fs=cs.filter(c=>c.pr===pr.id&&c.realH>c.ovh+.03).map(c=>(c.realG/c.dens)/(c.realH-c.ovh)/(c.sp||1));if(fs.length)pr.flow=Math.round(fs.reduce((a,b)=>a+b,0)/fs.length*10)/10}}
+async function saveSettings(rer){clearTimeout(autoT);try{if(DB){await DB.doc('config/settings').set(clone(S));await DB.doc('config/logo').set({data:LOGO})}
+  LS.set('c3d.settings',S);LS.set('c3d.logo',LOGO);dirty=false;const s=$('#setState');s.textContent=(DB?'Guardado automáticamente para todo el equipo':'Guardado automáticamente en este navegador')+' · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});s.className='st';if(rer!==false&&!$('#v-ajustes').hidden)renderSettings();return true}
+ catch{const s=$('#setState');s.textContent='No se pudieron guardar. Inténtalo de nuevo.';s.className='st dirty';return false}}
+let LASTLOG='';
+async function addFiles(files){const st=$('#dstat');const list=[...files];if(!list.length)return;
+ if(O.example){O=newOrder()}
+ LASTLOG='';const loose=[],bad=[],notes=[];let ok=0;
+ for(const f of list){st.textContent=`Leyendo ${f.name}…`;await new Promise(r=>setTimeout(r,20));
+  try{const buf=await f.arrayBuffer(),ext=f.name.split('.').pop().toLowerCase();
+   if(ext==='3mf'){const pls=await parse3MF(buf,f.name);pls.forEach(pl=>{if(pls.length===1&&/^Placa 1$/.test(pl.name))pl.name=f.name.replace(/\.3mf$/i,'');pl.pieces.forEach(p=>{if(p._t)p.thumb=thumb(p._t,p.color)});O.plates.push(pl)});ok++}
+   else if(ext==='stl'||ext==='obj'){const t=ext==='stl'?parseSTL(buf):parseOBJ(buf),s=stats(t),m=S.materials[0];
+    const mx0=Math.max(...(s.dims||[0]));let sc0=1;if(mx0>0&&mx0<0.5){sc0=1000;notes.push(`${f.name} medía ${mx0.toLocaleString('es-ES',{maximumFractionDigits:3})} mm: parecía estar en metros y se ha pasado a milímetros (×1000). Comprueba el tamaño.`)}
+    loose.push({id:uid(),name:f.name.replace(/\.(stl|obj)$/i,''),matId:m.id,color:m.color,qty:1,scale:sc0,infill:+S.slice.infill,supports:false,postId:S.post[0].id,gOv:null,fil:null,...s,_t:t,thumb:thumb(t,m.color)});ok++}
+   else if(['svg','png','jpg','jpeg','webp'].includes(ext)){LJ().push(await parseLaser(buf,ext,f.name));ok++}
+   else throw new Error('Formato no admitido (usa STL, 3MF u OBJ para 3D, o SVG, PNG o JPG para láser)')}
+  catch(err){LASTLOG+=`${f.name}: ERROR ${err.message||err}\n${err.stack||''}\n\n`;bad.push(`${f.name} (${err.message||err})`)}}
+ if(loose.length)O.plates.push({id:uid(),name:`Placa ${O.plates.length+1}`,copies:1,hoursOv:null,chgOv:null,thumb:'',sliced:null,pieces:loose});
+ st.textContent=[ok?`${ok} archivo${ok>1?'s':''} añadido${ok>1?'s':''}. Revisa material, color y tamaño de cada pieza.`:'',...notes,bad.length?`No se ${bad.length>1?'pudieron':'pudo'} leer: ${bad.join(' · ')}`:''].filter(Boolean).join(' ');clearTimeout(addFiles.t);if(!bad.length&&!notes.length)addFiles.t=setTimeout(()=>{st.textContent=''},6000);
+ $('#logRow').hidden=!LASTLOG;renderQuote();saveDraft()}
+const drop=$('#drop');
+$('#bLog').onclick=async()=>{try{await navigator.clipboard.writeText(LASTLOG);$('#logMsg').textContent='Informe copiado. Pégalo en el chat con Claude.'}catch{$('#logMsg').textContent='No se pudo copiar.'}};
+$('#fileIn').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');addFiles(e.dataTransfer.files)});
+
+/* ---------- láser ---------- */
+const fmin=m=>m<1?Math.max(1,Math.round(m*60))+' s':fh(m/60);
+function ldims(j,q){const a=[`${n0.format(+j.w||0)} × ${n0.format(+j.h||0)} mm`];if(q?.engA)a.push(`grabado ${n1.format(q.engA)} cm²`);if(q?.cutL)a.push(`corte ${n1.format(q.cutL/10)} cm`);return a.join(' · ')}
+const LICON='<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="8" y="2" width="14" height="9" rx="2" fill="#3a3d42"/><path d="M15 11v9" stroke="#4f9dff" stroke-width="2.5"/><path d="M15 20l-4 4M15 20l4 4M15 20v5" stroke="#4f9dff" stroke-width="1.5"/><rect x="3" y="25" width="24" height="3" rx="1.5" fill="#c8a165"/></svg>';
+function ljHTML(j){const lm=byId(S.lmats,j.lmatId)||S.lmats[0],op=openSet.has(j.id);
+ return `<div class="pc${op?' open':''}" data-lj="${j.id}">
+ ${j.thumb?`<img class="th" src="${esc(j.thumb)}" alt="">`:`<div class="th" style="background:${esc(lm.color||'#999')}"></div>`}
+ <div><input class="pcname" data-lf="name" value="${esc(j.name)}" aria-label="Nombre del trabajo láser"><div class="dims" id="ld-${j.id}">${esc(ldims(j))}</div>${j.chk?'<div class="lsize">Revisa el tamaño real: la imagen no trae medidas</div>':''}</div>
+ <div class="pcout" id="lo-${j.id}"></div>
+ <div class="pcf">
+  <label class="fld lmat"><span>Material</span><select data-lf="lmatId">${S.lmats.map(m=>`<option value="${esc(m.id)}"${m.id===lm.id?' selected':''}>${esc(m.name)} · ${m.src==='f'?'fibra':'diodo'}</option>`).join('')}</select></label>
+  <label class="fld lmode"><span>Trabajo</span><select data-lf="mode">${Object.entries(LMODE).map(([k,v])=>`<option value="${k}"${(j.mode||'grabar')===k?' selected':''}>${v}</option>`).join('')}</select></label>
+  <label class="fld"><span>Ancho</span><div class="iu"><input type="number" min="1" step="1" data-lf="w" value="${Math.round((+j.w||0)*10)/10}"><em>mm</em></div></label>
+  <label class="fld"><span>Alto</span><div class="iu"><input type="number" min="1" step="1" data-lf="h" value="${Math.round((+j.h||0)*10)/10}"><em>mm</em></div></label>
+  <label class="fld"><span>Cantidad</span><input type="number" min="1" step="1" data-lf="qty" value="${j.qty||1}"></label>
+  <label class="fld"><span>Precio fijo/ud con IVA</span><div class="iu"><input type="number" min="0" step="0.1" data-lf="fixU" value="${j.fixU??''}" placeholder="auto"><em>€</em></div></label>
+  <label class="fld chk"><span>Material del cliente</span><input type="checkbox" data-lf="own"${j.own?' checked':''}></label>
+  <label class="fld more"><span>Superficie grabada</span><div class="iu"><input type="number" min="0" max="100" step="1" data-lf="covP" value="${Math.round((j.cov??.3)*100)}"><em>%</em></div></label>
+  <label class="fld more"><span>Longitud de corte</span><div class="iu"><input type="number" min="0" step="1" data-lf="cut" value="${j.cut>0?Math.round(j.cut):''}" placeholder="contorno"><em>mm</em></div></label>
+  <label class="fld more"><span>Tiempo real por unidad</span><div class="iu"><input type="number" min="0" step="0.1" data-lf="tOv" value="${j.tOv??''}" placeholder="auto"><em>min</em></div></label>
+  <label class="fld more"><span>Precio mín./ud sin IVA</span><div class="iu"><input type="number" min="0" step="0.05" data-lf="minU" value="${j.minU??''}" placeholder="${esc(String(PF().minUnit||0).replace('.',','))}"><em>€</em></div></label>
+  <label class="fld more chk"><span>Mantener proporción</span><input type="checkbox" data-lf="lock"${j.lock!==false?' checked':''}></label>
+  <span class="acts"><button class="link" data-act="more">${op?'Menos':'Más opciones'}</button><button class="link" data-act="dup">Duplicar</button><button class="link del" data-act="del">Quitar</button></span>
+ </div></div>`}
+function renderLaser(){const J=LJ();if(!J.length){$('#laser').innerHTML='';return}const L=byId(S.lasers,O.laserId)||S.lasers[0];
+ $('#laser').innerHTML=`<section class="plate lsec"><header class="ph"><div class="pthumb">${LICON}</div><div><div class="pt"><span class="lt">Láser</span><span class="tag est">Estimado</span></div><div class="pmeta" id="lmeta"></div></div>
+ ${S.lasers.length>1?`<label class="fld" style="width:200px"><span>Máquina</span><select data-lo="laserId">${optList(S.lasers,L.id)}</select></label>`:`<span class="sample">${esc(L.name)}</span>`}
+ <p class="hint" style="grid-column:1/-1;margin:0">El tiempo se estima con la superficie grabada y la longitud de corte. Para clavarlo, abre el diseño en LaserPecker Design Space y escribe su tiempo en «Más opciones › Tiempo real».</p></header>
+ ${J.map(ljHTML).join('')}</section>`}
+function newLJ(o){const m=S.lmats[0];return {id:uid(),name:'Trabajo láser',lmatId:m.id,mode:'grabar',w:50,h:30,cov:.3,cut:0,qty:1,own:false,tOv:null,minU:null,lock:false,thumb:'',...o}}
+function svgClean(t){const d=new DOMParser().parseFromString(t,'image/svg+xml'),sv=d.querySelector('svg');if(!sv||d.querySelector('parsererror'))throw new Error('El SVG no se puede leer');
+ sv.querySelectorAll('script,foreignObject,iframe,image[href^="http"]').forEach(e=>e.remove());sv.querySelectorAll('*').forEach(e=>[...e.attributes].forEach(a=>{if(/^on/i.test(a.name))e.removeAttribute(a.name)}));return sv}
+function svgSize(sv){const mm=v=>{const m=/^\s*([\d.]+)\s*(mm|cm|in|pt|px)?\s*$/.exec(v||'');return m?+m[1]*({mm:1,cm:10,in:25.4,pt:25.4/72,px:25.4/96}[m[2]||'px']):null};
+ const vb=(sv.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number),hv=vb.length===4&&vb[2]>0&&vb[3]>0;let w=mm(sv.getAttribute('width')),h=mm(sv.getAttribute('height'));
+ if(!w&&!h){w=hv?vb[2]*25.4/96:50;h=hv?vb[3]*25.4/96:50}else if(!h)h=hv?w*vb[3]/vb[2]:w;else if(!w)w=hv?h*vb[2]/vb[3]:h;
+ return {w,h,vw:hv?vb[2]:w*96/25.4,vh:hv?vb[3]:h*96/25.4,known:!!(mm(sv.getAttribute('width'))&&/mm|cm|in/.test(sv.getAttribute('width')||''))}}
+function svgPaths(sv,sz){const host=document.createElement('div');host.style.cssText='position:absolute;left:-10000px;top:0;width:10px;height:10px;overflow:hidden;visibility:hidden';
+ const c=document.importNode(sv,true);c.setAttribute('width',sz.vw);c.setAttribute('height',sz.vh);host.appendChild(c);document.body.appendChild(host);let cut=0,fill=false,stroke=false,bb=null;
+ try{const root=c.getScreenCTM(),inv=root&&root.inverse(),k=sz.w/sz.vw;
+  c.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse,text').forEach(el=>{if(el.closest('defs,clipPath,mask,symbol'))return;const cs=getComputedStyle(el);if(cs.display==='none')return;
+   const f=cs.fill&&cs.fill!=='none'&&!/rgba\(.*,\s*0\)$/.test(cs.fill)&&+cs.fillOpacity!==0,st=cs.stroke&&cs.stroke!=='none'&&parseFloat(cs.strokeWidth)>0;
+   if(el.tagName==='text'||f){fill=true;return}if(!st||!el.getTotalLength)return;stroke=true;let L=0;try{L=el.getTotalLength()}catch{}
+   const m=inv&&el.getScreenCTM()?inv.multiply(el.getScreenCTM()):null,sc=m?Math.sqrt(Math.abs(m.a*m.d-m.b*m.c)):1;cut+=L*sc*k});try{const g=c.getBBox();if(g.width>0&&g.height>0)bb={fx:clamp((g.x-(+c.viewBox.baseVal?.x||0))/sz.vw,0,1),fy:clamp((g.y-(+c.viewBox.baseVal?.y||0))/sz.vh,0,1),fw:clamp(g.width/sz.vw,0,1),fh:clamp(g.height/sz.vh,0,1)}}catch{}}catch{}
+ host.remove();return {cut,fill,stroke,bb}}
+function inkInfo(img,maxPx=420,crop=null){const sc=Math.min(1,maxPx/Math.max(img.width,img.height)),W=Math.max(1,Math.round(img.width*sc)),H=Math.max(1,Math.round(img.height*sc));
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0,W,H);
+ const d=x.getImageData(0,0,W,H).data;let x0=W,y0=H,x1=-1,y1=-1,n=0;
+ for(let y=0;y<H;y++)for(let i=0;i<W;i++){const o=(y*W+i)*4,l=.299*d[o]+.587*d[o+1]+.114*d[o+2];if(l<200){n++;if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y}}
+ if(x1<0&&!crop)return {fx:0,fy:0,fw:1,fh:1,cov:0,thumb:''};if(crop){x0=Math.floor(crop.fx*W);y0=Math.floor(crop.fy*H);x1=Math.min(W-1,Math.ceil((crop.fx+crop.fw)*W)-1);y1=Math.min(H-1,Math.ceil((crop.fy+crop.fh)*H)-1)}const bw=Math.max(1,x1-x0+1),bh=Math.max(1,y1-y0+1),ts=Math.min(1,180/Math.max(bw,bh)),t=document.createElement('canvas');t.width=t.height=200;
+ const tx=t.getContext('2d'),dw=bw*ts,dh=bh*ts;tx.fillStyle='#f4f1ea';tx.fillRect(0,0,200,200);tx.drawImage(cv,x0,y0,bw,bh,(200-dw)/2,(200-dh)/2,dw,dh);
+ return {fx:x0/W,fy:y0/H,fw:bw/W,fh:bh/H,cov:n/(bw*bh),thumb:t.toDataURL('image/png')}}
+const loadImg=url=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('No se pudo abrir la imagen'));i.src=url});
+async function parseLaser(buf,ext,name){const nm=name.replace(/\.[^.]+$/,'');
+ if(ext==='svg'){const sv=svgClean(new TextDecoder().decode(buf)),sz=svgSize(sv),ps=svgPaths(sv,sz);
+  const c=sv.cloneNode(true);c.setAttribute('width',Math.round(sz.vw));c.setAttribute('height',Math.round(sz.vh));if(!c.getAttribute('xmlns'))c.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)],{type:'image/svg+xml'}));let ink={fx:0,fy:0,fw:1,fh:1,cov:.3,thumb:''};
+  try{const img=await loadImg(url);ink=inkInfo(img,420,ps.bb)}catch{}URL.revokeObjectURL(url);
+  const w=sz.w*ink.fw,h=sz.h*ink.fh,mode=ps.stroke&&ps.fill?'ambos':ps.stroke?'cortar':'grabar';
+  return newLJ({name:nm,w:r2(w),h:r2(h),cov:r2(clamp(ps.fill?ink.cov:.05,0,1)),cut:r2(ps.cut),mode,lock:true,thumb:ink.thumb,chk:!sz.known})}
+ const url=URL.createObjectURL(new Blob([buf]));let img;try{img=await loadImg(url)}finally{URL.revokeObjectURL(url)}
+ const ink=inkInfo(img),ar=(img.height*ink.fh)/(img.width*ink.fw)||1,big=50;const w=ar<=1?big:big/ar,h=ar<=1?big*ar:big;
+ return newLJ({name:nm,w:r2(w),h:r2(h),cov:r2(clamp(ink.cov,0.01,1)),cut:0,mode:'grabar',lock:true,thumb:ink.thumb,chk:true})}
+$('#laser').addEventListener('input',e=>{const el=e.target;if(el.dataset.lo){O[el.dataset.lo]=el.value;recalc();saveDraft();return}
+ const f=el.dataset.lf,ce=el.closest('[data-lj]');if(!f||!ce)return;const j=LJ().find(x=>x.id===ce.dataset.lj);if(!j)return;const v=val(el);
+ if(f==='w'||f==='h'){if(!(v>0))return;const o=f==='w'?'h':'w',k=v/(+j[f]||v);j[f]=v;if(j.lock!==false){j[o]=r2((+j[o]||0)*k);const oe=ce.querySelector(`[data-lf=${o}]`);if(oe)oe.value=Math.round(j[o]*10)/10}if(j.cut>0)j.cut=r2(j.cut*(j.lock!==false?k:Math.sqrt(k)));if(j.chk){j.chk=false;ce.querySelector('.lsize')?.remove()}}
+ else if(f==='qty')j.qty=Math.max(1,Math.round(v||1));else if(f==='covP')j.cov=clamp((v||0)/100,0,1);else if(f==='cut')j.cut=v||0;else j[f]=v;
+ recalc();saveDraft()});
+$('#laser').addEventListener('change',e=>{const f=e.target.dataset.lf;if(f==='lmatId'||f==='mode'){renderLaser();recalc()}});
+$('#laser').addEventListener('click',e=>{const b=e.target.closest('[data-act]'),ce=e.target.closest('[data-lj]');if(!b||!ce)return;const J=LJ(),j=J.find(x=>x.id===ce.dataset.lj);if(!j)return;const a=b.dataset.act;
+ if(a==='more'){openSet.has(j.id)?openSet.delete(j.id):openSet.add(j.id);ce.classList.toggle('open');b.textContent=openSet.has(j.id)?'Menos':'Más opciones';return}
+ if(a==='dup')J.splice(J.indexOf(j)+1,0,{...clone(j),id:uid()});
+ if(a==='del'){O.laser=J.filter(x=>x!==j);if(!O.plates.length)renderPlates()}
+ renderLaser();recalc();saveDraft()});
+$('#addLaser').onclick=()=>{if(O.example){O=newOrder()}const j=newLJ();LJ().push(j);openSet.add(j.id);renderQuote();saveDraft();document.querySelector(`[data-lj="${j.id}"] [data-lf=w]`)?.focus()};
+
+/* ---------- visor 3D ---------- */
+let threeP=null;
+const loadThree=()=>threeP||(threeP=new Promise((ok,no)=>{if(window.THREE)return ok(window.THREE);const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';sc.onload=()=>window.THREE?ok(window.THREE):no(new Error('three'));sc.onerror=()=>{threeP=null;no(new Error('three'))};document.head.appendChild(sc)}));
+let VW=null;
+function rotT(t,ax){for(let i=0;i<t.length;i+=3){const x=t[i],y=t[i+1],z=t[i+2];if(ax==='x'){t[i+1]=-z;t[i+2]=y}else if(ax==='y'){t[i]=z;t[i+2]=-x}else{t[i]=-y;t[i+1]=x}}}
+function vwInfo(p){const s=+p.scale||1;$('#vwT').textContent=p.name;$('#vwD').textContent=`${p.dims.map(x=>n0.format(x*s)).join(' × ')} mm · ${n1.format(p.vol*s**3)} cm³ · ${(byId(S.materials,p.matId)||S.materials[0]).name}`}
+async function openViewer(p){if(!p)return;const box=$('#vcan'),m=$('#vwM');$('#vw').hidden=false;vwInfo(p);m.hidden=false;m.textContent='Cargando visor 3D…';$('#vwX').focus();
+ if(!p._t){closeViewer(true);m.textContent='El modelo 3D de esta pieza no está guardado en este navegador. Vuelve a subir el archivo para verla en 3D.';return}
+ let T;try{T=await loadThree()}catch{m.textContent='No se pudo cargar el visor 3D. Comprueba la conexión y vuelve a intentarlo.';return}
+ closeViewer(true);
+ let r;try{r=new T.WebGLRenderer({antialias:true})}catch{m.textContent='Este navegador no puede mostrar 3D (WebGL desactivado).';return}
+ m.hidden=true;r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));box.appendChild(r.domElement);
+ const sc=new T.Scene();sc.background=new T.Color(0x1b1d20);
+ const cam=new T.PerspectiveCamera(35,1,1,20000);cam.up.set(0,0,1);
+ sc.add(new T.HemisphereLight(0xffffff,0x3a3d42,.75));const dl=new T.DirectionalLight(0xffffff,.8);dl.position.set(-1,-1.5,2.2);sc.add(dl);const dl2=new T.DirectionalLight(0xffffff,.25);dl2.position.set(1.5,1,1);sc.add(dl2);
+ const pr=byId(S.printers,O.printerId)||S.printers[0],bx=+pr.bx||256,by=+pr.by||256;
+ const bed=new T.Mesh(new T.PlaneGeometry(bx,by),new T.MeshStandardMaterial({color:0x2c2f34,roughness:.9}));bed.position.z=-.3;sc.add(bed);
+ const gr=new T.GridHelper(Math.max(bx,by),Math.round(Math.max(bx,by)/16),0x4a4e55,0x383b40);gr.rotation.x=Math.PI/2;gr.position.z=-.2;sc.add(gr);
+ const mat=new T.MeshStandardMaterial({color:new T.Color(p.color||'#ff8844'),roughness:.55,metalness:.05,flatShading:true,side:T.DoubleSide});
+ const mesh=new T.Mesh(new T.BufferGeometry(),mat);sc.add(mesh);
+ const st={th:-Math.PI/4,ph:1.05,rad:200,tz:0};
+ const build=()=>{const s=+p.scale||1,t=p._t;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(let i=0;i<t.length;i++){const c=i%3;if(t[i]<mn[c])mn[c]=t[i];if(t[i]>mx[c])mx[c]=t[i]}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(t,3));g.translate(-(mn[0]+mx[0])/2,-(mn[1]+mx[1])/2,-mn[2]);g.scale(s,s,s);g.computeVertexNormals();
+  mesh.geometry.dispose();mesh.geometry=g;const d=mx.map((x,i)=>(x-mn[i])*s);st.tz=d[2]/2;st.size=Math.max(Math.hypot(d[0],d[1],d[2]),20);st.user=false};
+ const draw=()=>{const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();
+  if(!st.user)st.rad=st.size*.62/Math.tan(Math.PI*35/360*Math.min(1,cam.aspect))+10;
+  cam.position.set(st.rad*Math.sin(st.ph)*Math.cos(st.th),st.rad*Math.sin(st.ph)*Math.sin(st.th),st.tz+st.rad*Math.cos(st.ph));cam.lookAt(0,0,st.tz);r.render(sc,cam)};
+ build();draw();
+ const pts=new Map();let pinch=0;
+ const down=e=>{box.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const [a,b]=[...pts.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}};
+ const move=e=>{if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===1){st.th-=(e.clientX-o[0])*.01;st.ph=clamp(st.ph-(e.clientY-o[1])*.01,.05,Math.PI-.05)}
+  else if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch){st.rad=clamp(st.rad*pinch/d,5,8000);st.user=true}pinch=d}draw()};
+ const up=e=>{pts.delete(e.pointerId);pinch=0};
+ const wheel=e=>{e.preventDefault();st.rad=clamp(st.rad*Math.exp(e.deltaY*.0012),5,8000);st.user=true;draw()};
+ box.addEventListener('pointerdown',down);box.addEventListener('pointermove',move);box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);box.addEventListener('wheel',wheel,{passive:false});
+ const ro=new ResizeObserver(draw);ro.observe(box);
+ VW={p,r,mesh,mat,ro,build,draw,st,off:()=>{box.removeEventListener('pointerdown',down);box.removeEventListener('pointermove',move);box.removeEventListener('pointerup',up);box.removeEventListener('pointercancel',up);box.removeEventListener('wheel',wheel)},reset:()=>{st.th=-Math.PI/4;st.ph=1.05;build();draw()}}}
+function closeViewer(keep){if(VW){VW.ro.disconnect();VW.off();VW.mesh.geometry.dispose();VW.mat.dispose();VW.r.dispose();VW.r.domElement.remove();VW=null}if(!keep)$('#vw').hidden=true}
+$('#vwX').onclick=()=>closeViewer();
+$('#vwR').onclick=()=>VW?.reset();
+$('#vw').addEventListener('click',e=>{if(e.target.id==='vw')closeViewer();const ax=e.target.closest('[data-rot]')?.dataset.rot;if(!ax||!VW)return;const p=VW.p;
+ rotT(p._t,ax);p._v=(p._v||0)+1;const st2=stats(p._t);p.dims=st2.dims;p.thumb=thumb(p._t,p.color);vwInfo(p);VW.build();VW.draw();renderPlates();recalc();saveDraft()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#vw').hidden)closeViewer()});
+
+/* ---------- guardar / historial ---------- */
+function nextNumber(){const y=String(new Date().getFullYear()).slice(2),pre=(S.co.prefix||'P')+y+'-';let mx=0;
+ H.forEach(h=>{if(h.number?.startsWith(pre))mx=Math.max(mx,parseInt(h.number.slice(pre.length))||0)});return pre+String(mx+1).padStart(4,'0')}
+function record(){const r=R,now=Date.now(),prev=O.histId?H.find(h=>h.id===O.histId):null;
+ const ord=clone({...O,plates:O.plates.map(p=>({...p,thumb:'',pieces:p.pieces.map(({_t,thumb,...q})=>q)})),laser:LJ().map(({thumb,...j})=>j)});
+ return {number:O.number||nextNumber(),createdAt:prev?.createdAt||now,updatedAt:now,status:prev?.status||'Pendiente',client:O.client||'',contact:O.contact||'',by:O.by||'',notes:O.notes||'',
+  lines:r.lines.map(({pid,...l})=>l),ship:{name:r.ship.name,price:+r.ship.price||0},disc:r.disc||0,urg:{name:r.urg?.name||'',pct:+r.urg?.pct||0,days:r.plazo||r.urg?.days||''},base:r.base,ivaPct:+S.price.iva,ivaV:r.ivaV,total:r.total,cost:r2(r.cost),profit:r2(r.profit),hours:r2(r.hours),lhours:r2(r.lh||0),prof:r.prof||'',grams:Object.fromEntries(Object.entries(r.grams).map(([k,v])=>[k,r2(v)])),use:r.use||[],stockApplied:prev?.stockApplied||false,acceptedAt:prev?.acceptedAt||null,order:ord}}
+async function saveRec(rec,id){
+ if(DB){const ref=id?DB.doc('quotes/'+id):DB.collection('quotes').doc();await ref.set(rec);return ref.id}
+ id=id||uid();const i=H.findIndex(h=>h.id===id);const row={...rec,id};i>=0?H[i]=row:H.unshift(row);LS.set('c3d.quotes',H);renderHist();if(!$('#v-resumen').hidden)renderDash();return id}
+$('#bSave').onclick=async()=>{const b=$('#bSave');b.disabled=true;try{const rec=record();const id=await saveRec(rec,O.histId);O.histId=id;O.number=rec.number;O.example=false;renderClient();saveDraft();msg(`Guardado como ${rec.number}.`)}catch(e){msg(e?.code==='quota_exceeded'?'El historial está lleno: borra presupuestos antiguos.':'No se pudo guardar. Inténtalo de nuevo.',true)}b.disabled=false};
+$('#bNew').onclick=()=>{const b=$('#bNew');if((allPieces().length||LJ().length)&&!O.histId&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Hay piezas sin guardar. ¿Empezar otro?';setTimeout(()=>{delete b.dataset.sure;b.textContent='Nuevo presupuesto'},3500);return}
+ delete b.dataset.sure;b.textContent='Nuevo presupuesto';O=newOrder();openSet.clear();renderQuote();saveDraft();window.scrollTo({top:0})};
+$('#bCopy').onclick=async()=>{const r=R,iva=1+r.iva;const vd=new Date(Date.now()+S.co.valid*864e5).toLocaleDateString('es-ES');
+ const t=`Hola${O.client?' '+O.client.split(' ')[0]:''}, te paso el presupuesto${O.number?' '+O.number:''}:\n`+r.lines.map(l=>`• ${l.name}${l.qty>1?' ×'+l.qty:''} (${l.mat}${l.q?', '+l.q:''}): ${E(l.gross!=null?l.gross:l.line*iva)}${l.qd?` (−${l.qd} % por cantidad)`:''}`).join('\n')+(+r.ship.price?`\n• ${r.ship.name}: ${E(r.ship.price*iva)}`:'')+`\nTotal con IVA: ${E(r.total)}${r.plazo?`\nPlazo de entrega: ${r.plazo}${+r.urg.pct?' ('+r.urg.name+')':''}.`:''}\nVálido hasta el ${vd}.`;
+ try{await navigator.clipboard.writeText(t);msg('Mensaje copiado. Pégalo en WhatsApp o en el correo.')}catch{msg('No se pudo copiar en este navegador.',true)}};
+
+async function pdf(rec,thumbs={}){
+ if(!window.jspdf){msg('No se pudo cargar el generador de PDF. Recarga la página.',true);return}
+ const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),W=210,M=16,co=S.co;let y=M;
+ const T=(s,x,yy,o)=>d.text(Array.isArray(s)?s:String(s??''),x,yy,o);
+ if(LOGO){try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=LOGO});const k=Math.min(48/im.width,24/im.height);d.addImage(LOGO,'PNG',M,y,im.width*k,im.height*k)}catch{}}
+ d.setFont('helvetica','bold');d.setFontSize(13);d.setTextColor(17,18,20);T(co.name,W-M,y+5,{align:'right'});
+ d.setFont('helvetica','normal');d.setFontSize(9);d.setTextColor(90,95,103);[co.nif,co.addr,co.phone,co.email,co.web].filter(Boolean).forEach((s,i)=>T(s,W-M,y+10.5+i*4.4,{align:'right'}));
+ y=50;d.setTextColor(17,18,20);d.setFont('helvetica','bold');d.setFontSize(24);T('Presupuesto',M,y);
+ d.setFont('helvetica','normal');d.setFontSize(10);T(`Nº ${rec.number}`,M,y+7);T(`Fecha: ${fdate(rec.updatedAt||rec.createdAt)}`,M,y+12);T(`Válido hasta: ${fdate((rec.updatedAt||rec.createdAt)+co.valid*864e5)}`,M,y+17);
+ d.setFillColor(243,244,246);d.roundedRect(118,y-6,W-M-118,26,2,2,'F');d.setFontSize(8.5);d.setTextColor(90,95,103);T('Cliente',122,y);
+ d.setFontSize(11);d.setTextColor(17,18,20);d.setFont('helvetica','bold');T(rec.client||'-',122,y+6);d.setFont('helvetica','normal');d.setFontSize(9.5);T(rec.contact||'',122,y+11.5);
+ y+=30;d.setDrawColor(255,79,0);d.setLineWidth(.8);d.line(M,y,W-M,y);y+=6;d.setFontSize(9);d.setTextColor(90,95,103);
+ T('Pieza',M,y);T('Cant.',140,y,{align:'right'});T('Precio ud.',165,y,{align:'right'});T('Importe',W-M,y,{align:'right'});y+=3;d.setDrawColor(210,213,218);d.setLineWidth(.2);d.line(M,y,W-M,y);
+ for(const l of rec.lines){if(y>255){d.addPage();y=M}const th=thumbs[l.pid];const x0=th?M+15:M;y+=2;
+  if(th){try{d.addImage(th,'PNG',M,y,12,12)}catch{}}
+  const [cr,cg,cb]=hexRGB(l.color);d.setFillColor(cr,cg,cb);d.setDrawColor(180);d.rect(x0,y+6.2,3,3,'FD');
+  d.setTextColor(17,18,20);d.setFontSize(10.5);d.setFont('helvetica','bold');T(d.splitTextToSize(l.name,100)[0],x0,y+4.5);d.setFont('helvetica','normal');
+  d.setFontSize(8.5);d.setTextColor(90,95,103);T(`${l.mat}${l.q?' · '+l.q:''}${l.dims&&Math.max(...l.dims)>0?' · '+l.dims.join(' × ')+' mm':''}${l.qd?` · -${l.qd} % por cantidad`:''}`,x0+4.5,y+8.8);
+  d.setFontSize(10);d.setTextColor(17,18,20);T(String(l.qty),140,y+4.5,{align:'right'});T(E(l.unit),165,y+4.5,{align:'right'});T(E(l.line),W-M,y+4.5,{align:'right'});
+  y+=th?14:11;d.setDrawColor(230,232,235);d.line(M,y,W-M,y)}
+ if(y>230){d.addPage();y=M}y+=8;const row=(a,b,bold)=>{d.setFont('helvetica',bold?'bold':'normal');T(a,165,y,{align:'right'});T(b,W-M,y,{align:'right'});y+=6};
+ d.setFontSize(10);if(rec.urg?.pct)row(`Incluye recargo ${rec.urg.name} (+${rec.urg.pct} %)`,'');if(rec.disc)row(`Incluye descuento del ${rec.disc} %`,'');row('Piezas',E(rec.base));if(rec.ship.price)row(rec.ship.name,E(rec.ship.price));
+ row('Base imponible',E(rec.base+rec.ship.price));row(`IVA (${rec.ivaPct} %)`,E(rec.ivaV));
+ y+=1;d.setFillColor(255,79,0);d.roundedRect(112,y-5,W-M-112,11,1.5,1.5,'F');d.setTextColor(255,255,255);d.setFontSize(12.5);d.setFont('helvetica','bold');T('Total',117,y+2.4);T(E(rec.total),W-M-4,y+2.4,{align:'right'});y+=16;
+ d.setTextColor(17,18,20);d.setFont('helvetica','normal');d.setFontSize(9.5);
+ if(rec.urg?.days){d.setFont('helvetica','bold');T('Plazo de entrega: ',M,y);const wv=d.getTextWidth('Plazo de entrega: ');d.setFont('helvetica','normal');T(rec.urg.days,M+wv,y);y+=8}
+ d.setFontSize(8.5);const termH=co.terms?d.splitTextToSize(co.terms,W-2*M).length*4:0;d.setFontSize(9.5);
+ if(rec.notes){const ls=d.splitTextToSize(rec.notes,W-2*M);if(y+9+ls.length*4.5>285-termH-3){d.addPage();y=M}d.setFont('helvetica','bold');T('Notas',M,y);d.setFont('helvetica','normal');y+=5;T(ls,M,y);y+=ls.length*4.5+4}
+ if(co.terms){d.setFontSize(8.5);d.setTextColor(110,115,122);const ls=d.splitTextToSize(co.terms,W-2*M),h=ls.length*4;if(y>285-h){d.addPage();y=M}T(ls,M,Math.max(y,285-h))}
+ const data=d.output('arraybuffer'),fn=`Presupuesto ${rec.number}${rec.client?' '+rec.client:''}.pdf`.replace(/[\\/:*?"<>|]/g,'');
+ if(DL){try{await DL.save({filename:fn,data});msg('PDF descargado.')}catch(e){msg(e?.code==='declined'?'Descarga cancelada.':'No se pudo descargar el PDF aquí.',true)}}
+ else{const url=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();msg('PDF generado.')}}
+$('#bPdf').onclick=()=>{const rec=record();const th={};R.lines.forEach(l=>{const [p]=findPiece(l.pid),j=LJ().find(x=>x.id===l.pid);if(p?.thumb)th[l.pid]=p.thumb;else if(j?.thumb)th[l.pid]=j.thumb});rec.lines=R.lines;pdf(rec,th)};
+
+function renderHist(){const q=$('#hq').value.trim().toLowerCase(),s=$('#hs').value;
+ const rows=H.filter(h=>(!s||h.status===s)&&(!q||(h.client+' '+h.number+' '+h.contact).toLowerCase().includes(q))).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+ $('#hcount').textContent=`${rows.length} de ${H.length} presupuestos · aceptados: ${E(H.filter(h=>h.status==='Aceptado').reduce((a,h)=>a+(h.total||0),0))}`;
+ $('#hlist').innerHTML=rows.length?`<table class="hist stack"><thead><tr><th>Nº</th><th>Fecha</th><th>Cliente</th><th>Piezas</th><th class="n">Total</th><th class="n">Beneficio</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(h=>`<tr data-h="${esc(h.id)}">
+  <td data-l="Nº"><b>${esc(h.number)}</b></td><td data-l="Fecha">${fdate(h.createdAt)}</td><td data-l="Cliente">${esc(h.client||'-')}${h.by?`<br><small class="sample">por ${esc(h.by)}</small>`:''}</td>
+  <td data-l="Piezas">${(h.lines||[]).reduce((a,l)=>a+(+l.qty||0),0)}</td><td data-l="Total" class="n"><b>${E(h.total)}</b></td><td data-l="Beneficio" class="n">${E(h.profit)}</td>
+  <td data-l="Estado"><select data-act="status" class="${h.status==='Aceptado'?'st-acc':h.status==='Rechazado'?'st-rej':''}">${['Pendiente','Aceptado','Rechazado'].map(x=>`<option${x===h.status?' selected':''}>${x}</option>`).join('')}</select></td>
+  <td data-l="" class="n"><button class="link" data-act="open">Abrir</button><button class="link" data-act="pdf">PDF</button><button class="link del" data-act="del">Borrar</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Aún no hay presupuestos guardados. Los que guardes aparecerán aquí para todo el equipo.</div>'}
+$('#hq').oninput=renderHist;$('#hs').onchange=renderHist;
+$('#hlist').addEventListener('change',async e=>{if(e.target.dataset.act!=='status')return;const id=e.target.closest('[data-h]').dataset.h,h=H.find(x=>x.id===id);if(!h)return;
+ const nv=e.target.value,{id:_,...rec}={...h,status:nv,acceptedAt:nv==='Aceptado'?(h.acceptedAt||Date.now()):null};let note='';
+ if(nv==='Aceptado'&&!h.stockApplied&&(h.use||[]).length&&ST.items.length){note=stockApply(h.use,-1,`Presupuesto ${h.number} aceptado`);rec.stockApplied=true}
+ else if(nv!=='Aceptado'&&h.stockApplied){note=stockApply(h.use||[],1,`Presupuesto ${h.number} pasa a ${nv.toLowerCase()}`);rec.stockApplied=false}
+ try{await saveRec(rec,id);const m=$('#hmsg');m.textContent=note;setTimeout(()=>{if(m.textContent===note)m.textContent=''},8000)}catch{$('#hmsg').textContent='No se pudo cambiar el estado.'}});
+$('#hlist').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT')return;const id=b.closest('[data-h]').dataset.h,h=H.find(x=>x.id===id);if(!h)return;
+ if(b.dataset.act==='open'){O={...clone(h.order),histId:id,number:h.number,example:false};openSet.clear();renderQuote();saveDraft();show('cotizar');hydrate()}
+ if(b.dataset.act==='pdf')pdf(h);
+ if(b.dataset.act==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Borrar?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Borrar'}},3000);return}
+  if(DB){try{await DB.doc('quotes/'+id).delete()}catch{msg('No se pudo borrar.',true)}}else{H=H.filter(x=>x.id!==id);LS.set('c3d.quotes',H);renderHist()}
+  if(O.histId===id){O.histId=null;O.number='';renderClient()}}});
+
+/* ---------- resumen ---------- */
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+let DM=(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()})();
+const ym=ms=>{const d=new Date(ms);return d.getFullYear()*12+d.getMonth()};
+const accAt=h=>h.acceptedAt||h.updatedAt||h.createdAt;
+function monthStats(k){const sent=H.filter(h=>ym(h.createdAt)===k),acc=H.filter(h=>h.status==='Aceptado'&&ym(accAt(h))===k),rej=sent.filter(h=>h.status==='Rechazado');
+ const sum=(a,f)=>a.reduce((x,h)=>x+(+f(h)||0),0),grams={};acc.forEach(h=>{for(const [m,g] of Object.entries(h.grams||{}))grams[m]=(grams[m]||0)+g});
+ const decided=sent.filter(h=>h.status!=='Pendiente').length;
+ return {sent:sent.length,acc:acc.length,rej:rej.length,conv:decided?sent.filter(h=>h.status==='Aceptado').length/decided:null,total:sum(acc,h=>h.total),base:sum(acc,h=>h.base),profit:sum(acc,h=>h.profit),hours:sum(acc,h=>h.hours),grams,
+  pend:H.filter(h=>h.status==='Pendiente').length,pendV:sum(H.filter(h=>h.status==='Pendiente'),h=>h.total),accList:acc}}
+function renderDash(){const k=DM,y=Math.floor(k/12),mo=k%12,cur=monthStats(k),prev=monthStats(k-1);
+ $('#dMonth').textContent=`${MES[mo]} ${y}`;$('#dNext').disabled=k>=ym(Date.now());
+ const days=new Date(y,mo+1,0).getDate(),cap=Math.max(1,S.printers.length)*days*24,occ=cur.hours/cap;
+ $('#dTitle').textContent=!H.length?'Aún no hay presupuestos guardados':cur.acc?`${MES[mo][0].toUpperCase()+MES[mo].slice(1)}: ${E(cur.base)} facturados y ${E(cur.profit)} de beneficio`:`${MES[mo][0].toUpperCase()+MES[mo].slice(1)}: sin pedidos aceptados todavía`;
+ const ch=(a,b,money)=>{if(!b)return '<em>sin datos del mes anterior</em>';const d=(a-b)/Math.abs(b);return `<em class="${d>=0?'up':'dn'}">${d>=0?'+':'−'}${n0.format(Math.abs(d*100))} % vs. mes anterior</em>`};
+ const kg=Object.values(cur.grams).reduce((a,b)=>a+b,0)/1000;
+ const K=[['Facturado sin IVA',E(cur.base),ch(cur.base,prev.base)],['Beneficio',E(cur.profit),ch(cur.profit,prev.profit)],['Presupuestos hechos',String(cur.sent),`<em>${cur.acc} aceptado${cur.acc===1?"":"s"} · ${cur.rej} rechazado${cur.rej===1?"":"s"}</em>`],
+  ['Tasa de aceptación',cur.conv==null?'–':n0.format(cur.conv*100)+' %',`<em>${cur.pend} pendientes por ${E(cur.pendV)}</em>`],['Horas de máquina',fh(cur.hours).replace(' min',''),`<em>${n0.format(occ*100)} % de ocupación</em>`],['Material gastado',n1.format(kg)+' kg',`<em>${E(cur.accList.reduce((a,h)=>a+(+h.cost||0),0))} de coste total</em>`]];
+ const ms=[];for(let i=11;i>=0;i--){const kk=k-i,st=monthStats(kk);ms.push({kk,st})}const mx=Math.max(1,...ms.map(m=>m.st.base));
+ const mats=Object.entries(cur.grams).sort((a,b)=>b[1]-a[1]),gmx=Math.max(1,...mats.map(m=>m[1]));
+ const cl={};cur.accList.forEach(h=>{const n=h.client||'Sin nombre';cl[n]=(cl[n]||0)+(+h.base||0)});const cls=Object.entries(cl).sort((a,b)=>b[1]-a[1]).slice(0,6),cmx=Math.max(1,...cls.map(c=>c[1]));
+ $('#dBody').innerHTML=`<div class="kpis">${K.map(([a,b,c])=>`<div class="kpi"><small>${a}</small><b>${b}</b>${c}</div>`).join('')}</div>
+ <div class="dgrid"><section class="panel"><h2>Facturación de los últimos 12 meses</h2>
+  <div class="months">${ms.map(({kk,st})=>`<div class="mcol${kk===k?' sel':''}" data-k="${kk}" title="${MES[kk%12]}: ${E(st.base)} · beneficio ${E(st.profit)}"><div class="bv" style="height:${st.base/mx*100}%">${st.profit>0?`<div class="bp" style="height:${Math.min(100,st.profit/Math.max(st.base,1e-9)*100)}%"></div>`:''}${kk===k&&st.base?`<span class="tv" style="top:-18px">${E(st.base).replace(/,\d\d\s/,' ')}</span>`:''}</div><small>${MES[kk%12].slice(0,3)}</small></div>`).join('')}</div>
+  <div class="mleg"><span><i style="background:color-mix(in srgb,var(--ink) 18%,transparent)"></i>Facturado sin IVA</span><span><i style="background:var(--acc)"></i>Beneficio</span><span>Pulsa un mes para verlo</span></div></section>
+ <div class="dsec"><section class="panel"><h2>Ocupación de las impresoras</h2><div class="occ"><span class="${occ>.7?'hi':''}" style="width:${Math.min(100,occ*100)}%"></span></div>
+  <p class="hint" style="margin-top:0">${fh(cur.hours)} de impresión aceptada de ${n0.format(cap)} h posibles (${S.printers.length} impresora${S.printers.length>1?'s':''} × 24 h × ${days} días). ${occ>.7?'<b>Por encima del 70 %: es buen momento para pensar en otra impresora.</b>':occ>.4?'Buen ritmo. Por encima del 70 % convendría ampliar la granja.':'Hay capacidad de sobra para más pedidos.'}</p></section>
+ <section class="panel"><h2>Material de los pedidos aceptados</h2>${mats.length?`<div class="rows">${mats.map(([m,g])=>`<div class="row"><span>${esc(m)}</span><div class="tr"><span style="width:${g/gmx*100}%"></span></div><em>${g>=1000?n1.format(g/1000)+' kg':n0.format(g)+' g'}</em></div>`).join('')}</div>`:'<p class="hint" style="margin-top:0">Sin pedidos aceptados este mes.</p>'}</section></div></div>
+ <section class="panel" style="margin-top:16px"><h2>Mejores clientes del mes</h2>${cls.length?`<div class="rows">${cls.map(([n,v])=>`<div class="row"><span>${esc(n)}</span><div class="tr"><span style="width:${v/cmx*100}%"></span></div><em>${E(v)}</em></div>`).join('')}</div>`:'<p class="hint" style="margin-top:0">Cuando marquéis presupuestos como «Aceptado» en el Historial aparecerán aquí.</p>'}</section>
+ ${H.length?'':'<p class="hint">Guarda presupuestos y márcalos como Aceptado o Rechazado en el Historial: este resumen se rellena solo. Lo facturado cuenta en el mes en que se aceptó.</p>'}`}
+$('#dPrev').onclick=()=>{DM--;renderDash()};$('#dNext').onclick=()=>{if(DM<ym(Date.now())){DM++;renderDash()}};
+$('#dBody').addEventListener('click',e=>{const c=e.target.closest('.mcol');if(c){DM=+c.dataset.k;renderDash()}});
+
+/* ---------- stock ---------- */
+let ST=(()=>{const s=LS.get('c3d.stock');return s&&Array.isArray(s.items)?s:{items:[],log:[]}})();
+function stockFind(matId,color){const c=ST.items.filter(i=>i.matId===matId);if(!c.length)return null;const lc=(color||'').toLowerCase();const ex=c.find(i=>(i.color||'').toLowerCase()===lc);if(ex)return ex;
+ const [r,g,b]=hexRGB(lc);let best=null,bd=1e9;c.forEach(i=>{const [r2,g2,b2]=hexRGB(i.color);const d=Math.hypot(r-r2,g-g2,b-b2);if(d<bd){bd=d;best=i}});return bd<70?best:null}
+async function saveStock(){LS.set('c3d.stock',ST);if(DB){try{await DB.doc('config/stock').set(clone(ST))}catch{}}}
+function stockLog(reason,ch){ST.log=[{at:Date.now(),by:O.by||LS.get('c3d.by')||'',reason,ch},...(ST.log||[])].slice(0,60)}
+function stockApply(use,sign,reason){const ch=[],miss=[];
+ for(const u of use){const it=stockFind(u.matId,u.color);if(!it){if(ST.items.some(i=>i.matId===u.matId)||sign<0)miss.push(`${(byId(S.materials,u.matId)||{}).name||'?'} ${u.color}`);continue}
+  it.g=r2(it.g+sign*u.g);ch.push({name:it.name||(byId(S.materials,it.matId)||{}).name,g:r2(sign*u.g)})}
+ if(ch.length){stockLog(reason,ch);saveStock();renderStock();recalc()}
+ return (ch.length?`Stock actualizado: ${ch.map(c=>`${c.name} ${c.g>0?'+':'−'}${n0.format(Math.abs(c.g))} g`).join(', ')}.`:'')+(miss.length?` Sin stock registrado para: ${miss.join(', ')}.`:'')}
+function pendingNeed(){const need={};H.filter(h=>h.status==='Pendiente').forEach(h=>(h.use||[]).forEach(u=>{const it=stockFind(u.matId,u.color);if(it)need[it.id]=(need[it.id]||0)+u.g}));return need}
+function renderStock(){const low=ST.items.filter(i=>i.g<(+i.min||0));const bd=$('#stBadge');bd.hidden=!low.length;bd.textContent=low.length;
+ if($('#v-stock').hidden)return;const need=pendingNeed();
+ const tot=ST.items.reduce((a,i)=>a+Math.max(0,i.g),0);
+ $('#sTitle').textContent=!ST.items.length?'Stock de filamento':low.length?`${low.length} filamento${low.length>1?'s':''} por debajo del mínimo`:`${n1.format(tot/1000)} kg de filamento en ${ST.items.length} bobina${ST.items.length>1?'s':''}, todo por encima del mínimo`;
+ const fmt=g=>Math.abs(g)>=1000?n1.format(g/1000)+' kg':n0.format(g)+' g';
+ $('#sBody').innerHTML=(ST.items.length?`<div class="spools">${ST.items.map(i=>{const m=byId(S.materials,i.matId)||S.materials[0],top=Math.max(+i.spool||1000,i.g,(+i.min||0)*2,1),isLow=i.g<(+i.min||0),nd=need[i.id]||0;
+  return `<div class="spool${isLow?' low':''}" data-s="${esc(i.id)}"><div class="sp1"><span class="reel" style="border-color:${esc(i.color)}"></span><div><input class="sname" data-k="name" value="${esc(i.name)}" aria-label="Nombre del filamento"><div class="spnote">${esc(m.name)} · ${esc(i.color)}</div></div><b>${fmt(i.g)}</b></div>
+  <div class="lvl" title="Mínimo ${fmt(+i.min||0)}"><span style="width:${clamp(i.g/top*100,0,100)}%"></span>${+i.min?`<i style="left:${clamp(i.min/top*100,0,100)}%"></i>`:''}</div>
+  <div class="spnote">${isLow?`<b>Por debajo del mínimo (${fmt(+i.min)}). Toca reponer.</b> `:''}${nd?`Presupuestos pendientes necesitan ${fmt(nd)}${nd>i.g?': <b>no llega</b>':''}.`:''}</div>
+  <div class="spf"><label class="fld mat"><span>Material</span><select data-k="matId">${optList(S.materials,i.matId)}</select></label><label class="fld col"><span>Color</span><input type="color" data-k="color" value="${esc(i.color)}"></label>
+   <label class="fld"><span>Quedan</span><div class="iu"><input type="number" step="1" data-k="g" value="${Math.round(i.g)}"><em>g</em></div></label><label class="fld"><span>Avisar bajo</span><div class="iu"><input type="number" min="0" step="50" data-k="min" value="${+i.min||0}"><em>g</em></div></label>
+   <label class="fld"><span>Bobina de</span><div class="iu"><input type="number" min="1" step="50" data-k="spool" value="${+i.spool||1000}"><em>g</em></div></label>
+   <button class="btn ghost sm" data-a="spool">+1 bobina</button><button class="link del" data-a="del">Quitar</button></div></div>`}).join('')}</div>`:'<div class="panel empty">Todavía no hay filamentos. Pulsa «Añadir filamento» y apunta lo que tienes: material, color y gramos que quedan en cada bobina.</div>')+
+ `<section class="panel"><h2>Movimientos</h2>${(ST.log||[]).length?`<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Quién</th><th>Motivo</th><th>Cambio</th></tr></thead><tbody>${ST.log.slice(0,30).map(l=>`<tr><td data-l="Fecha">${new Date(l.at).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</td><td data-l="Quién">${esc(l.by||'-')}</td><td data-l="Motivo">${esc(l.reason)}</td><td data-l="Cambio" class="n">${l.ch.map(c=>`${esc(c.name)} ${c.g>0?'+':'−'}${fmt(Math.abs(c.g))}`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint" style="margin-top:0">Aquí aparecerán las bobinas añadidas, los ajustes y lo que gasta cada pedido aceptado.</p>'}
+  <p class="hint">Al marcar un presupuesto como «Aceptado» en el Historial se descuenta su material de la bobina del mismo material y color (o la de color más parecido). Si lo vuelves a poner en Pendiente o Rechazado, se devuelve.</p></section>`}
+$('#sAdd').onclick=()=>{const m=S.materials[0];ST.items.push({id:uid(),matId:m.id,color:m.color,name:m.name,g:1000,min:250,spool:1000});stockLog('Filamento añadido',[{name:m.name,g:1000}]);saveStock();renderStock()};
+$('#sBody').addEventListener('change',e=>{const k=e.target.dataset.k,c=e.target.closest('[data-s]');if(!k||!c)return;const it=ST.items.find(i=>i.id===c.dataset.s);if(!it)return;let v=e.target.value;
+ if(k==='g'){v=parseFloat(v)||0;const d=r2(v-it.g);if(d)stockLog('Ajuste manual',[{name:it.name,g:d}]);it.g=v}else if(k==='min'||k==='spool')it[k]=parseFloat(v)||0;else{if(k==='matId'){const om=(byId(S.materials,it.matId)||{}).name||'',nm=(byId(S.materials,v)||{}).name||'';if(!it.name||it.name.startsWith(om))it.name=nm+it.name.slice(om.length)}it[k]=v}
+ saveStock();renderStock();recalc()});
+$('#sBody').addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a,c=e.target.closest('[data-s]');if(!a||!c)return;const it=ST.items.find(i=>i.id===c.dataset.s);if(!it)return;const b=e.target.closest('[data-a]');
+ if(a==='spool'){const g=+it.spool||1000;it.g=r2(it.g+g);stockLog('Bobina nueva',[{name:it.name,g}])}
+ if(a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Quitar'}},3000);return}ST.items=ST.items.filter(i=>i!==it);stockLog('Filamento quitado',[{name:it.name,g:-it.g}])}
+ saveStock();renderStock();recalc()});
+
+/* ---------- ajustes ---------- */
+const fld=(p,l,u,step='any')=>`<label class="fld"><span>${l}</span><div class="iu"><input type="number" step="${step}" data-s="${p}" value="${esc(getP(S,p))}">${u?`<em>${u}</em>`:''}</div></label>`;
+const txt=(p,l)=>`<label class="fld"><span>${l}</span><input type="text" data-s="${p}" value="${esc(getP(S,p))}"></label>`;
+const sel=(p,l,o)=>`<label class="fld"><span>${l}</span><select data-s="${p}">${o.map(([v,t])=>`<option value="${v}"${String(getP(S,p))===v?' selected':''}>${t}</option>`).join('')}</select></label>`;
+function tbl(key,cols){return `<div class="scroll"><table class="ed"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${S[key].map((r,i)=>`<tr>${cols.map(([k,,t,o])=>{const p=`${key}.${i}.${k}`,v=r[k];
+  return `<td${t==='chk'?' class="c"':''}>${t==='chk'?`<input type="checkbox" data-s="${p}"${v?' checked':''} aria-label="Activo">`:t==='sel'?`<select data-s="${p}">${Object.entries(o).map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select>`:t==='color'?`<input type="color" data-s="${p}" value="${esc(v)}">`:`<input type="${t==='num'?'number':'text'}" step="any" data-s="${p}" value="${esc(v)}">`}</td>`}).join('')}<td><button class="link del" data-act="del:${key}:${i}">Quitar</button></td></tr>`).join('')}</tbody></table></div><button class="btn ghost sm" data-act="add:${key}" style="margin-top:10px">+ Añadir</button>`}
+function renderSettings(){
+ $('#setBody').innerHTML=`<div class="setgrid">
+ <h3 class="setgroup" style="margin-top:0">Lo que cambia según el caso</h3>
+ <section class="panel wide"><h2>Perfiles de precio (lo que cambia según el cliente)</h2>${tbl('profiles',[['name','Tipo de cliente','text'],['margin','Margen %','num'],['min','Mín. pedido €','num'],['minUnit','Mín./ud €','num'],['minHour','Mín. hora impresora €','num'],['rate','Mano de obra €/h','num'],['designRate','Diseño €/h','num'],['qtyOn','Desc. por cantidad','sel',{'':'Como general','1':'Sí','0':'No'}]])}
+  <p class="hint">Cada presupuesto elige un perfil en «Tipo de cliente». Las casillas vacías usan el valor general de abajo, así solo cambias lo que es distinto para ese tipo de cliente. El primer perfil es el que sale por defecto.</p></section>
+ <h3 class="setgroup">Datos del negocio (casi no se tocan)</h3>
+ <section class="panel"><h2>Empresa</h2><div class="fgrid">${txt('co.name','Nombre comercial')}${txt('co.nif','NIF o CIF')}${txt('co.addr','Dirección')}${txt('co.phone','Teléfono')}${txt('co.email','Email')}${txt('co.web','Web o Instagram')}${txt('co.prefix','Prefijo del número')}${fld('co.valid','Validez del presupuesto','días',1)}</div>
+  <label class="fld wide" style="margin-top:10px"><span>Condiciones al pie del PDF</span><textarea data-s="co.terms" rows="3">${esc(S.co.terms)}</textarea></label>
+  <div class="logo">${LOGO?`<img src="${esc(LOGO)}" alt="Logo">`:'<span class="nologo">Sin logo todavía</span>'}<label class="btn ghost sm">Subir logo<input type="file" id="logoIn" accept="image/png,image/jpeg,image/webp" hidden></label>${LOGO?'<button class="link del" data-act="dellogo">Quitar logo</button>':''}</div></section>
+ <section class="panel"><h2>Copia de seguridad y nube</h2><p class="hint" style="margin-top:0">${FBU?`Los datos se guardan en la nube de Google (Firebase) con la cuenta <b>${esc(FBU.email||'')}</b>.`:DB?'Los datos se guardan en Claude y se comparten con tu equipo.':'Los datos solo se guardan en este navegador.'} Descarga una copia de vez en cuando: sirve para no perder nada y para pasar todo (ajustes, historial, stock y logo) a otra nube.</p>
+  <div class="bkrow"><button class="btn ghost sm" data-act="bkout">Descargar copia</button><label class="btn ghost sm">Restaurar una copia<input type="file" id="bkIn" accept=".json,application/json" hidden></label>${FBU?'<button class="link" data-act="fbout">Cerrar sesión</button>':''}</div><p class="hint" id="bkMsg"></p></section>
+ <section class="panel"><h2>Precio de venta</h2><div class="fgrid">${fld('price.margin','Margen sobre el coste','%')}${fld('price.min','Precio mínimo por pedido','€')}${fld('price.minUnit','Precio mínimo por unidad','€')}${fld('price.minHour','Mínimo por hora de impresora','€/h')}${fld('price.iva','IVA','%')}${sel('price.round','Redondear el total',[['0','Sin redondeo'],['0.1','A 0,10 €'],['0.5','A 0,50 €'],['1','A 1 €']])}${fld('cost.fail','Margen por fallos','%')}</div>
+  <p class="hint">Todos los precios de los ajustes son sin IVA (2,48 € + IVA = 3 €). Para productos de catálogo (llaveros, chapas, posavasos) pon un «Precio fijo/ud con IVA» en la pieza: manda sobre el cálculo y la app te enseña lo que te cuesta. El precio mínimo por unidad evita vender piezas pequeñas (llaveros, chapas) por debajo de lo que vale el trabajo; cada pieza puede tener el suyo en «Más opciones». Pon 0 para desactivarlo. El margen se suma al coste total: con un 100 %, una pieza que te cuesta 10 € se vende a 20 € más IVA.</p></section>
+ <section class="panel"><h2>Costes de funcionamiento</h2><div class="fgrid">${fld('cost.kwh','Precio de la luz','€/kWh')}${fld('labor.rate','Mano de obra','€/h')}${fld('labor.designRate','Diseño y modelado','€/h')}${fld('labor.prepMin','Gestión de cada pedido','min')}${fld('labor.plateMin','Preparar cada placa','min')}${fld('labor.pieceMin','Retirar y embalar cada pieza','min')}${fld('cost.monthH','Horas de impresión al mes','h')}</div>
+  <p class="hint">Las horas de impresión al mes sirven para repartir los gastos mensuales (alquiler, Tripo, cuota de autónomo) entre los trabajos.</p></section>
+ <section class="panel"><h2>Estimación desde la malla</h2><div class="fgrid">${fld('slice.infill','Relleno por defecto','%')}${fld('slice.shell','Grosor de paredes y techos','mm')}${fld('slice.support','Material extra por soportes','%')}${fld('slice.gap','Separación entre piezas','mm')}${fld('slice.edge','Margen al borde de la cama','mm')}${fld('slice.gFactor','Corrección de material','×')}</div>
+  <p class="hint">Se usa solo cuando el archivo no está laminado. Para afinarla, compara una pieza con Bambu Studio y ajusta el caudal medio de la impresora (tiempo) o el grosor de paredes (gramos). Con un 3MF laminado los datos son exactos.</p></section>
+ <section class="panel wide"><h2>Calibración</h2>${(S.calib||[]).length?`<div class="scroll"><table><thead><tr><th>Fecha</th><th>Pieza</th><th>Material</th><th class="n">Estimado</th><th class="n">Real</th><th class="n">Tiempo real</th><th></th></tr></thead><tbody>${S.calib.map((c,i)=>`<tr><td>${fdate(c.date)}</td><td>${esc(c.name)}</td><td>${esc(c.mat)}</td><td class="n">${n1.format(c.raw)} g</td><td class="n">${n1.format(c.realG)} g</td><td class="n">${c.realH?fh(c.realH):'-'}</td><td><button class="link del" data-act="delcal:${i}">Quitar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="hint" style="margin-top:0">Aún no hay piezas de calibración.</p>'}
+  <p class="hint">Para calibrar: en una pieza, abre «Más opciones» y escribe los gramos y el tiempo que te da Bambu Studio laminándola sola en una placa, de un solo color. Con 3 a 5 piezas variadas la estimación queda bastante fina. La app hace la media y ajusta la corrección de material y el caudal medio de la impresora.</p></section>
+ <section class="panel wide"><h2>Impresoras</h2>${tbl('printers',[['name','Nombre','text'],['price','Precio €','num'],['life','Vida útil h','num'],['watts','Consumo W','num'],['maint','Mantenimiento €/h','num'],['flow','Caudal medio cm³/h','num'],['layerSec','s por capa','num'],['warm','Calentar y calibrar min','num'],['changeSec','s por cambio de color','num'],['purgeG','Purga g por cambio','num'],['bx','Cama X mm','num'],['by','Cama Y mm','num'],['bz','Altura mm','num']])}
+  <p class="hint">Desgaste por hora = precio ÷ vida útil + mantenimiento. Para la granja, añade cada impresora y elige cuál imprime en cada presupuesto.</p></section>
+ <section class="panel wide"><h2>Calidades de impresión</h2>${tbl('qualities',[['name','Nombre','text'],['layer','Altura de capa mm','num'],['speed','Velocidad relativa ×','num'],['sur','Recargo sobre el precio %','num']])}
+  <p class="hint">La velocidad relativa compara con la calidad Normal (×1). Con ×0,6, la impresión tarda unas 1,7 veces más. El recargo es opcional: súmalo a las calidades finas si quieres cobrar más por el acabado, además del tiempo extra de máquina.</p></section>
+ <section class="panel wide"><h2>Materiales</h2>${tbl('materials',[['name','Nombre','text'],['type','Tipo en Bambu Studio','text'],['price','Precio €/kg','num'],['density','Densidad g/cm³','num'],['color','Color','color'],['fail','Fallos extra %','num']])}
+  <p class="hint">El tipo (PLA, PETG, TPU…) sirve para asignar el material de cada filamento del 3MF. Densidades típicas: PLA 1,24 · PETG 1,27 · ABS 1,04 · ASA 1,07 · TPU 1,21 · PC 1,20.</p></section>
+ <section class="panel wide"><h2>Costes extra (activa los que tengas)</h2>${tbl('extras',[['on','Activo','chk'],['name','Concepto','text'],['type','Cómo se cobra','sel',XT],['val','Importe','num']])}
+  <p class="hint">Ideas que suelen olvidarse: embalaje, consumibles, suscripciones (Tripo, licencias de modelos), alquiler, cuota de autónomo, seguro, gestoría, publicidad, comisiones de cobro y las piezas de repuesto.</p></section>
+ <section class="panel"><h2>Postprocesado (por unidad)</h2>${tbl('post',[['name','Nombre','text'],['min','Minutos','num'],['eur','Material €','num']])}</section>
+ <section class="panel"><h2>Plazos y urgencia</h2><div class="fgrid" style="margin-bottom:12px">${fld('prod.hoursDay','Horas de impresión al día por impresora','h')}${fld('prod.buffer','Días extra (acabado, embalaje)','días',1)}</div>${tbl('urgency',[['name','Nombre','text'],['pct','Recargo %','num'],['d','Máx. días laborables','num'],['days','Texto del plazo','text']])}<p class="hint">Si el texto del plazo está vacío, la app lo calcula con las horas de máquina: reparte las bandejas entre todas tus impresoras y suma los días extra. Si el plazo máximo de una urgencia no da tiempo, avisa. El primero es el plazo por defecto de cada presupuesto nuevo.</p></section>
+ <section class="panel"><h2>Descuentos por cantidad</h2><label class="fld chk" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" data-s="price.qtyOn"${S.price.qtyOn?' checked':''}><span style="color:var(--ink)">Aplicar descuentos por cantidad</span></label>${tbl('qtyDisc',[['min','Desde unidades','num'],['pct','Descuento %','num']])}<p class="hint">Se aplican a cada pieza según sus unidades (cantidad × veces que se imprime la placa). Se usa el tramo más alto alcanzado.</p></section>
+ <section class="panel"><h2>Envíos</h2>${tbl('ship',[['name','Nombre','text'],['price','Cobras €','num'],['cost','Te cuesta €','num']])}</section>
+ <h3 class="setgroup">Láser</h3>
+ <section class="panel wide"><h2>Láser</h2><div class="fgrid" style="margin-bottom:12px">${fld('laser.setupMin','Preparar y enfocar cada trabajo','min')}${fld('laser.pieceMin','Colocar y retirar cada pieza','min')}${fld('laser.fail','Margen por fallos','%')}${fld('laser.minHour','Mínimo por hora de láser','€/h')}</div>
+  ${tbl('lasers',[['name','Máquina','text'],['price','Precio €','num'],['life','Vida útil h','num'],['watts','Consumo W','num'],['maint','Mantenimiento €/h','num'],['ax','Área ancho mm','num'],['ay','Área largo mm','num']])}
+  <p class="hint">El LP5 trabaja en 120 × 160 mm; con la extensión deslizante, hasta 160 × 300 mm: si la usas, cambia el área. Pon el precio que te costó para calcular bien el desgaste. El mínimo por hora de láser evita cobrar poco por trabajos largos: muchos talleres cobran el láser por minuto.</p></section>
+ <section class="panel wide"><h2>Materiales láser</h2>${tbl('lmats',[['name','Material','text'],['src','Láser','sel',{d:'Diodo azul',f:'Fibra'}],['eng','Grabado cm²/min','num'],['cut','Corte mm/s','num'],['passes','Pasadas','num'],['price','Plancha €/m²','num'],['unit','Pieza en blanco €/ud','num'],['color','Color','color']])}
+  <p class="hint">Las velocidades son orientativas: calíbralas con el tiempo que te da LaserPecker Design Space (grabado = cm² que salen grabados por minuto). Corte 0 = ese material no se corta. «Plancha €/m²» cobra el trozo de material usado; «Pieza en blanco» es para objetos que compras hechos (posavasos, llaveros, termos). Si el cliente trae su objeto, marca «Material del cliente» en el trabajo.</p></section>
+ </div>`;
+ $('#bkIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)backupIn(f)};
+ $('#logoIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await imgToThumb(await f.arrayBuffer(),480);if(t){LOGO=t;markDirty();renderSettings()}};}
+let autoT=0;function markDirty(){dirty=true;const s=$('#setState');s.textContent='Guardando…';s.className='st';clearTimeout(autoT);autoT=setTimeout(()=>saveSettings(false),900)}
+$('#setBody').addEventListener('input',e=>{const p=e.target.dataset.s;if(!p)return;const el=e.target;
+ let v=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?(p.startsWith('profiles.')?'':0):parseFloat(el.value)):el.value;setP(S,p,v);markDirty();
+ if(/^(printers|ship|materials|post|urgency|qualities|profiles|lasers|lmats)\.\d+\.(name|pct|sur|layer)$/.test(p)||p==='co.name')renderClient();$('#coName').textContent=S.co.name||'Cotizador 3D';recalc()});
+$('#setBody').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const [a,k,i]=b.dataset.act.split(':');
+ if(a==='dellogo'){LOGO='';markDirty();renderSettings();return}
+ if(a==='bkout'){backupOut();return}
+ if(a==='fbout'){window.firebase?.auth().signOut().then(()=>location.reload());return}
+ if(a==='delcal'){S.calib.splice(+k,1);applyCalib();markDirty();renderSettings();recalc();return}
+ if(a==='add'){const T={printers:{...DEF.printers[0],name:'Impresora nueva'},materials:{name:'Material nuevo',type:'',price:15,density:1.24,color:'#888888',fail:0},extras:{on:true,name:'Gasto nuevo',type:'pedido',val:0},post:{name:'Acabado nuevo',min:10,eur:0},qualities:{name:'Calidad nueva',layer:0.16,speed:0.8,sur:0},urgency:{name:'Plazo nuevo',pct:0,days:'',d:0},qtyDisc:{min:200,pct:25},ship:{name:'Envío nuevo',price:0,cost:0},profiles:{name:'Perfil nuevo',margin:'',min:'',minUnit:'',minHour:'',rate:'',designRate:'',qtyOn:''},lasers:{...DEF.lasers[0],name:'Láser nuevo'},lmats:{name:'Material nuevo',src:'d',eng:10,cut:0,passes:1,price:0,unit:0,color:'#999999'}};S[k].push({...T[k],id:uid()})}
+ if(a==='del'){if(['printers','materials','post','ship','qualities','urgency','profiles','lasers','lmats'].includes(k)&&S[k].length<2){b.textContent='Debe quedar uno';return}S[k].splice(+i,1)}
+ markDirty();renderSettings();renderQuote()});
+$('#saveSet').onclick=async()=>{const b=$('#saveSet');b.disabled=true;await saveSettings(false);b.disabled=false};
+$('#resetSet').onclick=()=>{const b=$('#resetSet');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Pulsa otra vez para restaurar';setTimeout(()=>{delete b.dataset.sure;b.textContent='Valores por defecto'},3000);return}
+ delete b.dataset.sure;b.textContent='Valores por defecto';S=clone(DEF);markDirty();renderSettings();renderQuote()};
+
+/* ---------- pestañas y arranque ---------- */
+function show(t){document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+t);
+ if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t);if(t==='historial')renderHist();if(t==='resumen')renderDash();if(t==='stock')renderStock();if(t==='ajustes'&&!dirty)renderSettings();window.scrollTo({top:0})}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['cotizar','historial','resumen','stock','ajustes'].includes(h))show(h)});
+$('#mGo').onclick=()=>$('#readout').scrollIntoView({behavior:'smooth'});
+$('#coName').textContent=S.co.name||'Cotizador 3D';
+renderQuote();renderSettings();renderHist();
+hydrate().then(()=>IDB.prune());renderStock();
+{const h=location.hash.slice(1);if(['historial','resumen','stock','ajustes'].includes(h))show(h)}
+const chip=(on,t)=>{const c=$('#chip');c.className='chip'+(on?' on':'');c.lastElementChild.textContent=t};
+chip(false,'Guardado solo en este navegador');
+const bkMsg=(t,err)=>{const m=$('#bkMsg');if(m){m.textContent=t;m.style.color=err?'var(--acct)':''}};
+async function backupOut(){const data={app:'cotizador3d',v:1,date:Date.now(),settings:clone(S),logo:LOGO,stock:clone(ST),quotes:clone(H)};
+ const txt=JSON.stringify(data),fn=`Copia cotizador ${new Date().toLocaleDateString('es-ES').replace(/\//g,'-')}.json`,bytes=new TextEncoder().encode(txt);
+ if(DL){try{await DL.save({filename:fn,data:bytes.buffer});bkMsg(`Copia descargada: ${H.length} presupuesto${H.length===1?'':'s'}.`)}catch(e){bkMsg(e?.code==='declined'?'Descarga cancelada.':'No se pudo descargar aquí.',true)}return}
+ const url=URL.createObjectURL(new Blob([bytes],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);bkMsg(`Copia descargada: ${H.length} presupuesto${H.length===1?'':'s'}.`)}
+async function backupIn(f){let d;try{d=JSON.parse(await f.text())}catch{bkMsg('Ese archivo no es una copia del cotizador.',true);return}
+ if(d?.app!=='cotizador3d'||!d.settings){bkMsg('Ese archivo no es una copia del cotizador.',true);return}
+ const qs=Array.isArray(d.quotes)?d.quotes:[];bkMsg(`Restaurando ajustes y ${qs.length} presupuestos…`);
+ try{S=migrate(merge(DEF,d.settings));LOGO=d.logo||'';if(d.stock&&Array.isArray(d.stock.items))ST={items:d.stock.items,log:d.stock.log||[]};
+  dirty=false;await saveSettings(false);await saveStock();
+  if(DB){let n=0;for(let i=0;i<qs.length;i+=20){await Promise.all(qs.slice(i,i+20).map(({id,...q})=>DB.doc('quotes/'+(id||uid())).set(q)));n+=Math.min(20,qs.length-i);bkMsg(`Restaurando presupuestos… ${n} de ${qs.length}`)}}
+  else{const ids=new Set(H.map(h=>h.id));for(const q of qs){const id=q.id||uid();if(ids.has(id))H[H.findIndex(h=>h.id===id)]={...q,id};else H.push({...q,id})}LS.set('c3d.quotes',H)}
+  $('#coName').textContent=S.co.name||'Cotizador 3D';renderSettings();renderQuote();renderHist();renderStock();bkMsg(`Copia restaurada: ajustes, stock, logo y ${qs.length} presupuesto${qs.length===1?'':'s'}.`)}
+ catch(e){bkMsg('No se pudo restaurar del todo: '+(e?.message||e),true)}}
+const loadJS=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no(new Error('No se pudo cargar '+src));document.head.appendChild(sc)});
+async function fbStart(cfg){const V='10.14.1',B=`https://www.gstatic.com/firebasejs/${V}/`;const L=$('#login'),E2=t=>{$('#lgE').textContent=t||''};
+ L.hidden=false;$('#lgGo').disabled=true;$('#lgP').textContent='Conectando con la nube de Google…';
+ try{await loadJS(B+'firebase-app-compat.js');await loadJS(B+'firebase-auth-compat.js');await loadJS(B+'firebase-firestore-compat.js')}catch(e){$('#lgP').textContent='No se pudo conectar con Google. Revisa la conexión a internet y recarga la página.';return null}
+ const fb=window.firebase;if(!fb.apps.length)fb.initializeApp(cfg);const auth=fb.auth();const db=fb.firestore();try{db.settings({ignoreUndefinedProperties:true,merge:true})}catch{}
+ $('#lgT').textContent=S.co.name||'Cotizador 3D';
+ const user=await new Promise(res=>{const off=auth.onAuthStateChanged(u=>{if(u){off();res(u)}else{$('#lgP').textContent='Entra con la cuenta de Google del taller para ver y guardar los presupuestos.';$('#lgGo').disabled=false}})});
+ try{await db.doc('config/settings').get()}catch(e){if(e?.code==='permission-denied'){$('#lgP').textContent=`La cuenta ${user.email} no tiene permiso.`;E2('Pide al administrador que añada este correo a la lista del equipo en Firebase.');$('#lgGo').hidden=true;$('#lgOut').hidden=false;return null}}
+ FBU=user;L.hidden=true;return db}
+$('#lgGo').onclick=async()=>{const fb=window.firebase;if(!fb)return;$('#lgE').textContent='';try{await fb.auth().signInWithPopup(new fb.auth.GoogleAuthProvider())}catch(e){if(e?.code==='auth/popup-blocked'||e?.code==='auth/operation-not-supported-in-this-environment'){try{await fb.auth().signInWithRedirect(new fb.auth.GoogleAuthProvider())}catch(e2){$('#lgE').textContent='No se pudo entrar: '+(e2?.message||e2)}}else if(e?.code!=='auth/popup-closed-by-user'&&e?.code!=='auth/cancelled-popup-request')$('#lgE').textContent='No se pudo entrar: '+(e?.message||e)}};
+$('#lgOut').onclick=()=>window.firebase?.auth().signOut().then(()=>location.reload());
+(async()=>{const cl=window.claude;const FBC=window.C3D_FIREBASE;
+ if(FBC&&FBC.apiKey){const db=await fbStart(FBC);if(!db)return;DB=db;chip(true,'Nube de Google · '+(FBU.email||''));renderSettings();}
+ if(!DB&&!cl?.use)return;
+ let db=DB;if(!db){cl.use('downloads').then(d=>{DL=d}).catch(()=>{});try{db=await cl.use('db')}catch{}if(!db)return;DB=db;chip(true,'Compartido con el equipo')}
+ const to=setTimeout(()=>chip(false,'Sin conexión: los datos pueden no estar al día'),10000),CH=FBU?'Nube de Google · '+(FBU.email||''):'Compartido con el equipo';
+ db.doc('config/settings').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(to);chip(true,CH)}if(s.exists&&!dirty){const nS=migrate(merge(DEF,s.data()));if(JSON.stringify(nS)===JSON.stringify(S))return;S=nS;LS.set('c3d.settings',S);$('#coName').textContent=S.co.name||'Cotizador 3D';if(!$('#setBody').contains(document.activeElement))renderSettings();renderQuote()}},()=>{});
+ db.doc('config/stock').onSnapshot(s=>{if(s.exists){const d=s.data();if(Array.isArray(d.items)){ST={items:d.items,log:d.log||[]};LS.set('c3d.stock',ST);renderStock();recalc()}}else if(ST.items.length&&!s.metadata.fromCache){saveStock()}},()=>{});
+ db.doc('config/logo').onSnapshot(s=>{if(s.exists&&!dirty){LOGO=s.data().data||'';renderSettings()}},()=>{});
+ db.collection('quotes').orderBy('createdAt','desc').limit(1000).onSnapshot(s=>{clearTimeout(to);H=s.docs.map(d=>({...d.data(),id:d.id}));renderHist();if(!$('#v-resumen').hidden)renderDash()},()=>chip(false,'No se pudo leer el historial compartido'))})();
+}
+</script>
+</body>
+</html>
