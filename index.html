@@ -444,7 +444,39 @@ const DEF={
 const XT={pedido:'€ por pedido',hora:'€ por hora de impresión',mes:'€ al mes',pct:'% sobre el coste'};
 function merge(d,s){if(Array.isArray(d))return Array.isArray(s)?s:d;if(d&&typeof d==='object'){const o={};for(const k in d)o[k]=merge(d[k],s?.[k]);return o}return s===undefined||s===null?d:s}
 
-const migrate=x=>{if(!(+x.sv>=2)){if(+x.price.margin===60)x.price.margin=100;if(+x.price.min===6)x.price.min=10;if(+x.labor.rate===15)x.labor.rate=20;const qd=x.qtyDisc||[];if(qd.map(t=>+t.min+':'+(+t.pct)).join()==='10:5,25:10,50:15,100:20')[5,8,10,12].forEach((v,i)=>qd[i].pct=v);x.sv=2}if(!(+x.sv>=3)){if(+x.labor.designRate===30)x.labor.designRate=20;x.sv=3}if(!(+x.sv>=4)){if(+x.price.min===10)x.price.min=2.48;if(+x.labor.prepMin===10)x.labor.prepMin=5;x.sv=4}if(x.labor&&+x.labor.pieceMin===1)x.labor.pieceMin=0.25;(x.urgency||[]).forEach(u=>{if(u.days==='3 a 5 días laborables'){u.days='';u.d=0}if(u.d==null)u.d=u.id==='u'?2:u.id==='e'?1:0});(x.printers||[]).forEach(p=>{if(p.id==='p1'&&/A2L/i.test(p.name)&&+p.bx===256&&+p.by===256){p.bx=330;p.by=320;p.bz=325;if(+p.watts===120)p.watts=180;if(+p.warm===6)p.warm=7}});return x};
+/* Filamentos del taller (diciembre 2026): se añaden una sola vez a Materiales y a Stock */
+const NEWMATS=[
+ {id:'petg_basic',name:'PETG Basic',type:'PETG',price:8.62,density:1.27,color:'#f5f5f5',fail:0},
+ {id:'petg_trans',name:'PETG Translucent',type:'PETG',price:9.16,density:1.27,color:'#dfe9ee',fail:0},
+ {id:'petg_matte',name:'PETG Matte',type:'PETG',price:9,density:1.27,color:'#6e6e6e',fail:0},
+ {id:'pla_pure',name:'PLA Pure',type:'PLA',price:10,density:1.24,color:'#a8d8e8',fail:0},
+ {id:'pla_tough',name:'PLA Tough+',type:'PLA',price:13,density:1.26,color:'#f5d63d',fail:0},
+ {id:'pla_silk',name:'PLA Silk+',type:'PLA',price:13,density:1.32,color:'#5c5f63',fail:0},
+ {id:'pla_wood',name:'PLA Wood',type:'PLA',price:14,density:1.21,color:'#4a3a28',fail:0},
+ {id:'pla_glow',name:'PLA Glow',type:'PLA',price:15,density:1.32,color:'#7ac0e8',fail:5},
+ {id:'pla_galaxy',name:'PLA Galaxy',type:'PLA',price:15.08,density:1.24,color:'#3d2a5c',fail:0}];
+const NEWSTOCK=[
+ ['pla_pure','PLA Pure Azul nieve','#a8d8e8',400],['pla_wood','PLA Wood Nogal','#4a3a28',1000],['pla_glow','PLA Glow Azul','#7ac0e8',1000],
+ ['pla_silk','PLA Silk+ Gris titanio','#5c5f63',1000],['pla_silk','PLA Silk+ Blanco','#f4f4f4',1000],['pla_tough','PLA Tough+ Amarillo','#f5d63d',1000],
+ ['pla_galaxy','PLA Galaxy Púrpura','#3d2a5c',1000],
+ ['petg_basic','PETG Basic Azul lago','#0a7fd1',750],['petg_basic','PETG Basic Naranja','#f26a2a',800],['petg_basic','PETG Basic Verde','#119a3e',1000],
+ ['petg_basic','PETG Basic Blanco','#f5f5f5',1000],['petg_basic','PETG Basic Negro','#1a1a1a',1000],['petg_basic','PETG Basic Verde pino','#1f4a3a',1000],
+ ['petg_basic','PETG Basic Beige oscuro','#d8c3a5',1000],['petg_basic','PETG Basic Verde brillante','#7ed321',1000],['petg_basic','PETG Basic Amarillo girasol','#f5a623',1000],
+ ['petg_basic','PETG Basic Amarillo','#f8e71c',1000],['petg_basic','PETG Basic Morado','#6a3fb5',1000],['petg_basic','PETG Basic Rosa intenso','#e5397a',1000],
+ ['petg_basic','PETG Basic Rojo','#d0021b',1000],
+ ['petg_trans','PETG Translucent Transparente','#e8eef0',4050,4000],['petg_trans','PETG Translucent Azul claro','#a9cdf0',2000],['petg_trans','PETG Translucent Rosa','#f2c4cc',1000],
+ ['petg_trans','PETG Translucent Oliva','#a8c49a',1000],['petg_trans','PETG Translucent Morado','#c7b3e5',1000],
+ ['petg_matte','PETG Matte Negro','#000000',1000],['petg_matte','PETG Matte Gris','#6e6e6e',1000],
+ ['abs','ABS Plata','#8c939a',1000]];
+function seedStock(){if(ST.seed>=1)return false;const ch=[];
+ for(const [mid,name,color,g,spool] of NEWSTOCK){if(ST.items.some(i=>(i.name||'').trim().toUpperCase()===name.toUpperCase()))continue;
+  const nn=((NEWMATS.find(o=>o.id===mid)||{}).name||'').toUpperCase(),m=byId(S.materials,mid)||S.materials.find(o=>nn?(o.name||'').trim().toUpperCase()===nn:/^ABS/i.test(o.type||o.name));if(!m)continue;
+  ST.items.push({id:uid(),matId:m.id,color,name,g,min:200,spool:spool||1000});ch.push({name,g})}
+ ST.seed=1;if(ch.length)stockLog('Inventario inicial de filamentos',ch);return true}
+const migrate=x=>{if(!(+x.sv>=2)){if(+x.price.margin===60)x.price.margin=100;if(+x.price.min===6)x.price.min=10;if(+x.labor.rate===15)x.labor.rate=20;const qd=x.qtyDisc||[];if(qd.map(t=>+t.min+':'+(+t.pct)).join()==='10:5,25:10,50:15,100:20')[5,8,10,12].forEach((v,i)=>qd[i].pct=v);x.sv=2}if(!(+x.sv>=3)){if(+x.labor.designRate===30)x.labor.designRate=20;x.sv=3}if(!(+x.sv>=4)){if(+x.price.min===10)x.price.min=2.48;if(+x.labor.prepMin===10)x.labor.prepMin=5;x.sv=4}if(x.labor&&+x.labor.pieceMin===1)x.labor.pieceMin=0.25;(x.urgency||[]).forEach(u=>{if(u.days==='3 a 5 días laborables'){u.days='';u.d=0}if(u.d==null)u.d=u.id==='u'?2:u.id==='e'?1:0});(x.printers||[]).forEach(p=>{if(p.id==='p1'&&/A2L/i.test(p.name)&&+p.bx===256&&+p.by===256){p.bx=330;p.by=320;p.bz=325;if(+p.watts===120)p.watts=180;if(+p.warm===6)p.warm=7}});if(!(+x.sv>=5)){const M=x.materials||(x.materials=[]),has=n=>M.some(m=>(m.name||'').trim().toUpperCase()===n.toUpperCase());
+  NEWMATS.forEach(m=>{if(!has(m.name)&&!M.some(o=>o.id===m.id))M.push({...m})});
+  if(!M.some(m=>/^ABS/i.test(m.type||m.name)))M.push({id:'abs',name:'ABS',type:'ABS',price:15,density:1.04,color:'#8c939a',fail:5});x.sv=5}
+ return x};
 let S=migrate(merge(DEF,LS.get('c3d.settings')));
 let LOGO=LS.get('c3d.logo')||'';
 let H=LS.get('c3d.quotes')||[];
@@ -545,7 +577,10 @@ function parseModel(x){const unit=UNITS[attr((/<(?:\w+:)?model\b([^>]*)>/.exec(x
 async function imgToThumb(bytes,size=220){try{const bmp=await createImageBitmap(new Blob([bytes]));const sc=Math.min(1,size/Math.max(bmp.width,bmp.height));
  const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/png')}catch{return ''}}
 
-function matFor(type){const t=(type||'').toUpperCase();return (S.materials.find(m=>(m.type||m.name).toUpperCase()===t)||S.materials.find(m=>t&&t.startsWith((m.type||m.name).toUpperCase()))||S.materials[0]).id}
+function matFor(type,fname){const nm=String(fname||'').replace(/^Bambu\s+/i,'').replace(/\s*@.*$/,'').trim().toUpperCase();
+ if(nm){const ex=S.materials.find(m=>(m.name||'').trim().toUpperCase()===nm);if(ex)return ex.id;
+  const pre=S.materials.filter(m=>{const n=(m.name||'').trim().toUpperCase();return n&&nm.startsWith(n+' ')}).sort((a,b)=>b.name.length-a.name.length)[0];if(pre&&pre.name.trim().length>(type||'').length)return pre.id}
+ const t=(type||'').toUpperCase();return (S.materials.find(m=>(m.type||m.name).toUpperCase()===t)||S.materials.find(m=>t&&t.startsWith((m.type||m.name).toUpperCase()))||S.materials[0]).id}
 
 async function parse3MF(buf,fname){
  const z=await unzip(buf),models={};
@@ -553,7 +588,7 @@ async function parse3MF(buf,fname){
  const rels=await z.text('_rels/.rels');let rp=((rels||'').match(/Target="([^"]+\.model)"/i)||[])[1]||'3D/3dmodel.model';
  rp=rp.replace(/^\//,'').toLowerCase();const rootKey=models[rp]?rp:Object.keys(models)[0];const root=models[rootKey];
  let PJ={};try{PJ=JSON.parse(await z.text('Metadata/project_settings.config')||'{}')}catch{}
- const ftype=PJ.filament_type||[],fcol=PJ.filament_colour||[];
+ const ftype=PJ.filament_type||[],fcol=PJ.filament_colour||[],fset=PJ.filament_settings_id||[];
  const pct=v=>{if(Array.isArray(v))v=v[0];const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)&&n>=0&&n<=100?n:null};
  let infSrc='archivo';let fileInf=pct(PJ.sparse_infill_density);
  if(fileInf==null){for(const k of z.names)if(k.startsWith('metadata/')&&k.endsWith('.config')){const tx=await z.text(k),mm=/sparse_infill_density"?\s*[:=]\s*\[?\s*"?([\d.,]+)/.exec(tx||'');if(mm){fileInf=pct(mm[1]);if(fileInf!=null)break}}}
@@ -595,10 +630,10 @@ async function parse3MF(buf,fname){
     for(let i=0;i<tr.length;i++){const j=tr[i]*3,x=v[j],y=v[j+1],zz=v[j+2];
      t[w++]=(x*M[0]+y*M[3]+zz*M[6]+M[9])*u;t[w++]=(x*M[1]+y*M[4]+zz*M[7]+M[10])*u;t[w++]=(x*M[2]+y*M[5]+zz*M[8]+M[11])*u}}
    const st=stats(t);if(st.vol<=0)continue;
-   const col=fcol[ext-1]||null,mid=matFor(ftype[ext-1]);
+   const col=fcol[ext-1]||null,mid=matFor(ftype[ext-1],fset[ext-1]);
    pl.pieces.push({id:uid(),name:exts.length>1?`${nm} (filamento ${ext})`:nm,matId:mid,color:(col||byId(S.materials,mid).color).slice(0,7),qty:1,scale:1,infill:so?.infill??defInfill,infSrc:so?.infill!=null?'ajuste propio del objeto':infSrc,supports:false,postId:S.post[0].id,gOv:null,fil:+ext,painted:paint,...st,_t:t})}}
  for(const idx in SL){const pl=await getPlate(+idx);if(pl.pieces.length)continue;
-  for(const f in SL[idx].fil){const fd=SL[idx].fil[f],mid=matFor(fd.type),m=byId(S.materials,mid);
+  for(const f in SL[idx].fil){const fd=SL[idx].fil[f],mid=matFor(fd.type,fset[f-1]),m=byId(S.materials,mid);
    const nf=Object.keys(SL[idx].fil).length;pl.pieces.push({id:uid(),name:(SL[idx].names.join(', ')||base)+(nf>1?` (${fd.type||'filamento'} ${f})`:''),thumb:pl.thumb,matId:mid,color:(fd.color||m.color).slice(0,7),qty:1,scale:1,infill:defInfill,supports:false,postId:S.post[0].id,gOv:null,fil:+f,vol:fd.g/m.density,area:0,dims:[0,0,0]})}}
  const lg=[`Archivo: ${fname} (${n0.format(buf.byteLength/1024)} KB)`,`Entradas: ${z.names.length} · modelos: ${Object.keys(models).join(', ')||'ninguno'}`,
   `Objetos en la raíz: ${Object.keys(root?.objects||{}).length} · elementos en build: ${(root?.build||[]).length} · unidad ×${root?.unit}`,
@@ -1218,7 +1253,7 @@ async function backupOut(){const data={app:'cotizador3d',v:1,date:Date.now(),set
 async function backupIn(f){let d;try{d=JSON.parse(await f.text())}catch{bkMsg('Ese archivo no es una copia del cotizador.',true);return}
  if(d?.app!=='cotizador3d'||!d.settings){bkMsg('Ese archivo no es una copia del cotizador.',true);return}
  const qs=Array.isArray(d.quotes)?d.quotes:[];bkMsg(`Restaurando ajustes y ${qs.length} presupuestos…`);
- try{S=migrate(merge(DEF,d.settings));LOGO=d.logo||'';if(d.stock&&Array.isArray(d.stock.items))ST={items:d.stock.items,log:d.stock.log||[]};
+ try{S=migrate(merge(DEF,d.settings));LOGO=d.logo||'';if(d.stock&&Array.isArray(d.stock.items))ST={items:d.stock.items,log:d.stock.log||[],seed:d.stock.seed||0};
   dirty=false;await saveSettings(false);await saveStock();
   if(DB){let n=0;for(let i=0;i<qs.length;i+=20){await Promise.all(qs.slice(i,i+20).map(({id,...q})=>DB.doc('quotes/'+(id||uid())).set(q)));n+=Math.min(20,qs.length-i);bkMsg(`Restaurando presupuestos… ${n} de ${qs.length}`)}}
   else{const ids=new Set(H.map(h=>h.id));for(const q of qs){const id=q.id||uid();if(ids.has(id))H[H.findIndex(h=>h.id===id)]={...q,id};else H.push({...q,id})}LS.set('c3d.quotes',H)}
@@ -1240,8 +1275,8 @@ $('#lgOut').onclick=()=>window.firebase?.auth().signOut().then(()=>location.relo
  if(!DB&&!cl?.use)return;
  let db=DB;if(!db){cl.use('downloads').then(d=>{DL=d}).catch(()=>{});try{db=await cl.use('db')}catch{}if(!db)return;DB=db;chip(true,'Compartido con el equipo')}
  const to=setTimeout(()=>chip(false,'Sin conexión: los datos pueden no estar al día'),10000),CH=FBU?'Nube de Google · '+(FBU.email||''):'Compartido con el equipo';
- db.doc('config/settings').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(to);chip(true,CH)}if(s.exists&&!dirty){const nS=migrate(merge(DEF,s.data()));if(JSON.stringify(nS)===JSON.stringify(S))return;S=nS;LS.set('c3d.settings',S);$('#coName').textContent=S.co.name||'Cotizador 3D';if(!$('#setBody').contains(document.activeElement))renderSettings();renderQuote()}},()=>{});
- db.doc('config/stock').onSnapshot(s=>{if(s.exists){const d=s.data();if(Array.isArray(d.items)){ST={items:d.items,log:d.log||[]};LS.set('c3d.stock',ST);renderStock();recalc()}}else if(ST.items.length&&!s.metadata.fromCache){saveStock()}},()=>{});
+ db.doc('config/settings').onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(to);chip(true,CH)}if(s.exists&&!dirty){const nS=migrate(merge(DEF,s.data()));const mig=!s.metadata.fromCache&&+s.data().sv!==+nS.sv,same=JSON.stringify(nS)===JSON.stringify(S);if(mig){S=nS;saveSettings(false)}if(same)return;S=nS;LS.set('c3d.settings',S);$('#coName').textContent=S.co.name||'Cotizador 3D';if(!$('#setBody').contains(document.activeElement))renderSettings();renderQuote()}},()=>{});
+ db.doc('config/stock').onSnapshot(s=>{if(s.exists){const d=s.data();if(Array.isArray(d.items)){ST={items:d.items,log:d.log||[],seed:d.seed||0};if(!s.metadata.fromCache&&seedStock())saveStock();LS.set('c3d.stock',ST);renderStock();recalc()}}else if(!s.metadata.fromCache){seedStock();saveStock();renderStock();recalc()}},()=>{});
  db.doc('config/logo').onSnapshot(s=>{if(s.exists&&!dirty){LOGO=s.data().data||'';renderSettings()}},()=>{});
  db.collection('quotes').orderBy('createdAt','desc').limit(1000).onSnapshot(s=>{clearTimeout(to);H=s.docs.map(d=>({...d.data(),id:d.id}));renderHist();if(!$('#v-resumen').hidden)renderDash()},()=>chip(false,'No se pudo leer el historial compartido'))})();
 }
