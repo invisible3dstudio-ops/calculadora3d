@@ -200,6 +200,8 @@ span.th{display:block}
 .badge[hidden]{display:none}
 .hmsg{font-size:14px;color:var(--acct);font-weight:500}
 .spools{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:16px}
+.sgrp{grid-column:1/-1;margin:10px 0 -4px;font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.sgrp:first-child{margin-top:0}
+.mv{display:inline-flex;gap:2px}.mv button{background:none;border:1px solid var(--line);color:var(--mut);border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:12px;line-height:1;padding:0}.mv button:hover:not(:disabled){color:inherit;border-color:var(--mut)}.mv button:disabled{opacity:.3;cursor:default}
 .spool{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
 .spool.low{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .sp1{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
@@ -356,7 +358,7 @@ table{font-size:13px}
 </main>
 
 <main class="view" id="v-stock" hidden>
-  <div class="dhead"><h2 id="sTitle">Stock de filamento</h2><button class="btn acc" id="sAdd">+ Añadir filamento</button></div>
+  <div class="dhead"><h2 id="sTitle">Stock de filamento</h2><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn ghost" id="sSort" title="Agrupa por material, en el orden de Ajustes › Materiales, y por nombre">Ordenar por material</button><button class="btn acc" id="sAdd">+ Añadir filamento</button></div></div>
   <div id="sBody"></div>
 </main>
 
@@ -1152,21 +1154,23 @@ function renderStock(){const low=ST.items.filter(i=>i.g<(+i.min||0));const bd=$(
  const tot=ST.items.reduce((a,i)=>a+Math.max(0,i.g),0);
  $('#sTitle').textContent=!ST.items.length?'Stock de filamento':low.length?`${low.length} filamento${low.length>1?'s':''} por debajo del mínimo`:`${n1.format(tot/1000)} kg de filamento en ${ST.items.length} bobina${ST.items.length>1?'s':''}, todo por encima del mínimo`;
  const fmt=g=>Math.abs(g)>=1000?n1.format(g/1000)+' kg':n0.format(g)+' g';
- $('#sBody').innerHTML=(ST.items.length?`<div class="spools">${ST.items.map(i=>{const m=byId(S.materials,i.matId)||S.materials[0],top=Math.max(+i.spool||1000,i.g,(+i.min||0)*2,1),isLow=i.g<(+i.min||0),nd=need[i.id]||0;
-  return `<div class="spool${isLow?' low':''}" data-s="${esc(i.id)}"><div class="sp1"><span class="reel" style="border-color:${esc(i.color)}"></span><div><input class="sname" data-k="name" value="${esc(i.name)}" aria-label="Nombre del filamento"><div class="spnote">${esc(m.name)} · ${esc(i.color)}</div></div><b>${fmt(i.g)}</b></div>
+ const SL=ST.items.length;$('#sBody').innerHTML=(SL?`<div class="spools">${ST.items.map((i,ix)=>{const m=byId(S.materials,i.matId)||S.materials[0],gh=!ix||ST.items[ix-1].matId!==i.matId?`<div class="sgrp">${esc(m.name)}</div>`:'',top=Math.max(+i.spool||1000,i.g,(+i.min||0)*2,1),isLow=i.g<(+i.min||0),nd=need[i.id]||0;
+  return gh+`<div class="spool${isLow?' low':''}" data-s="${esc(i.id)}"><div class="sp1"><span class="reel" style="border-color:${esc(i.color)}"></span><div><input class="sname" data-k="name" value="${esc(i.name)}" aria-label="Nombre del filamento"><div class="spnote">${esc(m.name)} · ${esc(i.color)}</div></div><b>${fmt(i.g)}</b></div>
   <div class="lvl" title="Mínimo ${fmt(+i.min||0)}"><span style="width:${clamp(i.g/top*100,0,100)}%"></span>${+i.min?`<i style="left:${clamp(i.min/top*100,0,100)}%"></i>`:''}</div>
   <div class="spnote">${isLow?`<b>Por debajo del mínimo (${fmt(+i.min)}). Toca reponer.</b> `:''}${nd?`Presupuestos pendientes necesitan ${fmt(nd)}${nd>i.g?': <b>no llega</b>':''}.`:''}</div>
   <div class="spf"><label class="fld mat"><span>Material</span><select data-k="matId">${optList(S.materials,i.matId)}</select></label><label class="fld col"><span>Color</span><input type="color" data-k="color" value="${esc(i.color)}"></label>
    <label class="fld"><span>Quedan</span><div class="iu"><input type="number" step="1" data-k="g" value="${Math.round(i.g)}"><em>g</em></div></label><label class="fld"><span>Avisar bajo</span><div class="iu"><input type="number" min="0" step="50" data-k="min" value="${+i.min||0}"><em>g</em></div></label>
    <label class="fld"><span>Bobina de</span><div class="iu"><input type="number" min="1" step="50" data-k="spool" value="${+i.spool||1000}"><em>g</em></div></label>
-   <button class="btn ghost sm" data-a="spool">+1 bobina</button><button class="link del" data-a="del">Quitar</button></div></div>`}).join('')}</div>`:'<div class="panel empty">Todavía no hay filamentos. Pulsa «Añadir filamento» y apunta lo que tienes: material, color y gramos que quedan en cada bobina.</div>')+
+   <span class="mv"><button data-a="up" title="Subir" aria-label="Subir"${ix?'':' disabled'}>▲</button><button data-a="dn" title="Bajar" aria-label="Bajar"${ix<SL-1?'':' disabled'}>▼</button></span><button class="btn ghost sm" data-a="spool">+1 bobina</button><button class="link del" data-a="del">Quitar</button></div></div>`}).join('')}</div>`:'<div class="panel empty">Todavía no hay filamentos. Pulsa «Añadir filamento» y apunta lo que tienes: material, color y gramos que quedan en cada bobina.</div>')+
  `<section class="panel"><h2>Movimientos</h2>${(ST.log||[]).length?`<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Quién</th><th>Motivo</th><th>Cambio</th></tr></thead><tbody>${ST.log.slice(0,30).map(l=>`<tr><td data-l="Fecha">${new Date(l.at).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</td><td data-l="Quién">${esc(l.by||'-')}</td><td data-l="Motivo">${esc(l.reason)}</td><td data-l="Cambio" class="n">${l.ch.map(c=>`${esc(c.name)} ${c.g>0?'+':'−'}${fmt(Math.abs(c.g))}`).join('<br>')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint" style="margin-top:0">Aquí aparecerán las bobinas añadidas, los ajustes y lo que gasta cada pedido aceptado.</p>'}
   <p class="hint">Al marcar un presupuesto como «Aceptado» en el Historial se descuenta su material de la bobina del mismo material y color (o la de color más parecido). Si lo vuelves a poner en Pendiente o Rechazado, se devuelve.</p></section>`}
+$('#sSort').onclick=()=>{const ord=id=>{const k=S.materials.findIndex(m=>m.id===id);return k<0?999:k};ST.items.sort((x,y)=>ord(x.matId)-ord(y.matId)||String(x.name||'').localeCompare(String(y.name||''),'es',{numeric:true}));saveStock();renderStock()};
 $('#sAdd').onclick=()=>{const m=S.materials[0];ST.items.push({id:uid(),matId:m.id,color:m.color,name:m.name,g:1000,min:250,spool:1000});stockLog('Filamento añadido',[{name:m.name,g:1000}]);saveStock();renderStock()};
 $('#sBody').addEventListener('change',e=>{const k=e.target.dataset.k,c=e.target.closest('[data-s]');if(!k||!c)return;const it=ST.items.find(i=>i.id===c.dataset.s);if(!it)return;let v=e.target.value;
  if(k==='g'){v=parseFloat(v)||0;const d=r2(v-it.g);if(d)stockLog('Ajuste manual',[{name:it.name,g:d}]);it.g=v}else if(k==='min'||k==='spool')it[k]=parseFloat(v)||0;else{if(k==='matId'){const om=(byId(S.materials,it.matId)||{}).name||'',nm=(byId(S.materials,v)||{}).name||'';if(!it.name||it.name.startsWith(om))it.name=nm+it.name.slice(om.length)}it[k]=v}
  saveStock();renderStock();recalc()});
 $('#sBody').addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a,c=e.target.closest('[data-s]');if(!a||!c)return;const it=ST.items.find(i=>i.id===c.dataset.s);if(!it)return;const b=e.target.closest('[data-a]');
+ if(a==='up'||a==='dn'){const x=ST.items.indexOf(it),j=x+(a==='up'?-1:1);if(j<0||j>=ST.items.length)return;[ST.items[x],ST.items[j]]=[ST.items[j],ST.items[x]];saveStock();renderStock();return}
  if(a==='spool'){const g=+it.spool||1000;it.g=r2(it.g+g);stockLog('Bobina nueva',[{name:it.name,g}])}
  if(a==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Quitar'}},3000);return}ST.items=ST.items.filter(i=>i!==it);stockLog('Filamento quitado',[{name:it.name,g:-it.g}])}
  saveStock();renderStock();recalc()});
@@ -1175,8 +1179,8 @@ $('#sBody').addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.d
 const fld=(p,l,u,step='any')=>`<label class="fld"><span>${l}</span><div class="iu"><input type="number" step="${step}" data-s="${p}" value="${esc(getP(S,p))}">${u?`<em>${u}</em>`:''}</div></label>`;
 const txt=(p,l)=>`<label class="fld"><span>${l}</span><input type="text" data-s="${p}" value="${esc(getP(S,p))}"></label>`;
 const sel=(p,l,o)=>`<label class="fld"><span>${l}</span><select data-s="${p}">${o.map(([v,t])=>`<option value="${v}"${String(getP(S,p))===v?' selected':''}>${t}</option>`).join('')}</select></label>`;
-function tbl(key,cols){return `<div class="scroll"><table class="ed"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${S[key].map((r,i)=>`<tr>${cols.map(([k,,t,o])=>{const p=`${key}.${i}.${k}`,v=r[k];
-  return `<td${t==='chk'?' class="c"':''}>${t==='chk'?`<input type="checkbox" data-s="${p}"${v?' checked':''} aria-label="Activo">`:t==='sel'?`<select data-s="${p}">${Object.entries(o).map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select>`:t==='color'?`<input type="color" data-s="${p}" value="${esc(v)}">`:`<input type="${t==='num'?'number':'text'}" step="any" data-s="${p}" value="${esc(v)}">`}</td>`}).join('')}<td><button class="link del" data-act="del:${key}:${i}">Quitar</button></td></tr>`).join('')}</tbody></table></div><button class="btn ghost sm" data-act="add:${key}" style="margin-top:10px">+ Añadir</button>`}
+function tbl(key,cols){const L=S[key].length;return `<div class="scroll"><table class="ed"><thead><tr><th></th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${S[key].map((r,i)=>`<tr><td><span class="mv"><button data-act="up:${key}:${i}" title="Subir" aria-label="Subir fila"${i?'':' disabled'}>▲</button><button data-act="dn:${key}:${i}" title="Bajar" aria-label="Bajar fila"${i<L-1?'':' disabled'}>▼</button></span></td>${cols.map(([k,,t,o])=>{const p=`${key}.${i}.${k}`,v=r[k];
+  return `<td${t==='chk'?' class="c"':''}>${t==='chk'?`<input type="checkbox" data-s="${p}"${v?' checked':''} aria-label="Activo">`:t==='sel'?`<select data-s="${p}">${Object.entries(o).map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select>`:t==='color'?`<input type="color" data-s="${p}" value="${esc(v)}">`:`<input type="${t==='num'?'number':'text'}" step="any" data-s="${p}" value="${esc(v)}">`}</td>`}).join('')}<td><button class="link del" data-act="del:${key}:${i}">Quitar</button></td></tr>`).join('')}</tbody></table></div><button class="btn ghost sm" data-act="add:${key}" style="margin-top:10px">+ Añadir</button>${cols[0][0]==='name'&&L>2&&key!=='qtyDisc'?` <button class="btn ghost sm" data-act="az:${key}" style="margin-top:10px">Ordenar A-Z</button>`:''}`}
 function renderSettings(){
  $('#setBody').innerHTML=`<div class="setgrid">
  <h3 class="setgroup" style="margin-top:0">Lo que cambia según el caso</h3>
@@ -1200,7 +1204,7 @@ function renderSettings(){
   <p class="hint">Desgaste por hora = precio ÷ vida útil + mantenimiento. Para la granja, añade cada impresora y elige cuál imprime en cada presupuesto.</p></section>
  <section class="panel wide"><h2>Calidades de impresión</h2>${tbl('qualities',[['name','Nombre','text'],['layer','Altura de capa mm','num'],['speed','Velocidad relativa ×','num'],['sur','Recargo sobre el precio %','num']])}
   <p class="hint">La velocidad relativa compara con la calidad Normal (×1). Con ×0,6, la impresión tarda unas 1,7 veces más. El recargo es opcional: súmalo a las calidades finas si quieres cobrar más por el acabado, además del tiempo extra de máquina.</p></section>
- <section class="panel wide"><h2>Materiales</h2>${tbl('materials',[['name','Nombre','text'],['type','Tipo en Bambu Studio','text'],['price','Precio €/kg','num'],['density','Densidad g/cm³','num'],['color','Color','color'],['fail','Fallos extra %','num']])}
+ <section class="panel wide"><h2>Materiales</h2>${tbl('materials',[['name','Nombre','text'],['type','Tipo en Bambu Studio','text'],['price','Precio €/kg','num'],['density','Densidad g/cm³','num'],['color','Color por defecto','color'],['fail','Fallos extra %','num']])}
   <p class="hint">El tipo (PLA, PETG, TPU…) sirve para asignar el material de cada filamento del 3MF. Densidades típicas: PLA 1,24 · PETG 1,27 · ABS 1,04 · ASA 1,07 · TPU 1,21 · PC 1,20.</p></section>
  <section class="panel wide"><h2>Costes extra (activa los que tengas)</h2>${tbl('extras',[['on','Activo','chk'],['name','Concepto','text'],['type','Cómo se cobra','sel',XT],['val','Importe','num']])}
   <p class="hint">Ideas que suelen olvidarse: embalaje, consumibles, suscripciones (Tripo, licencias de modelos), alquiler, cuota de autónomo, seguro, gestoría, publicidad, comisiones de cobro y las piezas de repuesto.</p></section>
@@ -1227,6 +1231,8 @@ $('#setBody').addEventListener('click',e=>{const b=e.target.closest('[data-act]'
  if(a==='fbout'){window.firebase?.auth().signOut().then(()=>location.reload());return}
  if(a==='delcal'){S.calib.splice(+k,1);applyCalib();markDirty();renderSettings();recalc();return}
  if(a==='add'){const T={printers:{...DEF.printers[0],name:'Impresora nueva'},materials:{name:'Material nuevo',type:'',price:15,density:1.24,color:'#888888',fail:0},extras:{on:true,name:'Gasto nuevo',type:'pedido',val:0},post:{name:'Acabado nuevo',min:10,eur:0},qualities:{name:'Calidad nueva',layer:0.16,speed:0.8,sur:0},urgency:{name:'Plazo nuevo',pct:0,days:'',d:0},qtyDisc:{min:200,pct:25},ship:{name:'Envío nuevo',price:0,cost:0},profiles:{name:'Perfil nuevo',margin:'',min:'',minUnit:'',minHour:'',rate:'',designRate:'',qtyOn:''},lasers:{...DEF.lasers[0],name:'Láser nuevo'},lmats:{name:'Material nuevo',src:'d',eng:10,cut:0,passes:1,price:0,unit:0,color:'#999999'}};S[k].push({...T[k],id:uid()})}
+ if(a==='up'||a==='dn'){const j=+i+(a==='up'?-1:1),A=S[k];if(j<0||j>=A.length)return;[A[i],A[j]]=[A[j],A[i]]}
+ if(a==='az'){S[k].sort((x,y)=>String(x.name||'').localeCompare(String(y.name||''),'es',{numeric:true}))}
  if(a==='del'){if(['printers','materials','post','ship','qualities','urgency','profiles','lasers','lmats'].includes(k)&&S[k].length<2){b.textContent='Debe quedar uno';return}S[k].splice(+i,1)}
  markDirty();renderSettings();renderQuote()});
 $('#saveSet').onclick=async()=>{const b=$('#saveSet');b.disabled=true;await saveSettings(false);b.disabled=false};
